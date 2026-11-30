@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router'
 
+import FaIcon from '../../components/manage/FaIcon'
 import { certificateService } from '../../services/certificateService'
 import '../../styles/certificate.css'
 
@@ -27,6 +28,14 @@ function badgeLabel(data) {
   if (data.status === 'reissued') return 'Superseded'
   if (data.status === 'not_found') return 'Not found'
   return 'Invalid'
+}
+
+function badgeIcon(data) {
+  if (!data) return 'info'
+  if (data.valid) return 'shield'
+  if (data.status === 'revoked') return 'ban'
+  if (data.status === 'reissued') return 'rotate'
+  return 'info'
 }
 
 function Field({ label, value }) {
@@ -90,6 +99,7 @@ function VerifyLanding({ inPortal }) {
           </label>
           {error ? <p className="text-sm text-[var(--cert-danger)]">{error}</p> : null}
           <button type="submit" className="cert-btn-primary w-full">
+            <FaIcon icon="shield" className="h-3.5 w-3.5" />
             Verify
           </button>
         </form>
@@ -139,9 +149,12 @@ function VerifyResult({ certificateId, inPortal }) {
 
         {data ? (
           <div className="mt-6 space-y-5">
-            <div className={`rounded-[var(--cert-radius)] px-4 py-3 ${badgeClasses(data)}`}>
-              <p className="text-xs font-semibold tracking-[0.14em] uppercase">{badgeLabel(data)}</p>
-              <p className="mt-1 text-sm font-semibold">{data.message}</p>
+            <div className={`flex items-start gap-3 rounded-[var(--cert-radius)] px-4 py-3 ${badgeClasses(data)}`}>
+              <FaIcon icon={badgeIcon(data)} className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <p className="text-xs font-semibold tracking-[0.14em] uppercase">{badgeLabel(data)}</p>
+                <p className="mt-1 text-sm font-semibold">{data.message}</p>
+              </div>
             </div>
 
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
@@ -190,8 +203,22 @@ function VerifyResult({ certificateId, inPortal }) {
           </div>
         ) : null}
 
-        <div className="mt-8 border-t border-[var(--cert-line)] pt-4">
+        <div className="mt-8 flex flex-wrap gap-2 border-t border-[var(--cert-line)] pt-4">
+          {data?.valid && (data?.download_url || data?.certificate_id) ? (
+            <a
+              href={
+                data.download_url ||
+                certificateService.publicDownloadUrl(data.certificate_id || certificateId)
+              }
+              download={`${data.certificate_id || certificateId}.pdf`}
+              className="cert-btn-primary w-full sm:w-auto"
+            >
+              <FaIcon icon="download" className="h-3.5 w-3.5" />
+              Download Certificate PDF
+            </a>
+          ) : null}
           <Link to="/certificate/verify" className="cert-btn-outline w-full sm:w-auto">
+            <FaIcon icon="search" className="h-3.5 w-3.5" />
             Check another serial
           </Link>
         </div>

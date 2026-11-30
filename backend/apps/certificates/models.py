@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.core.validators import FileExtensionValidator
+from django.core.validators import FileExtensionValidator, RegexValidator
 from django.db import models
 
 
@@ -307,6 +307,7 @@ class Certificate(models.Model):
     grade = models.CharField(max_length=40, blank=True)
     completion_date = models.DateField(null=True, blank=True)
     issue_date = models.DateField(null=True, blank=True)
+    custom_data = models.JSONField(default=dict, blank=True)
     pdf = models.FileField(upload_to="certificates/issued/", blank=True)
     replaces = models.ForeignKey(
         "self",
@@ -437,3 +438,31 @@ class CertificateJob(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class CertificateField(models.Model):
+    """Configurable dynamic placeholders shown in the template editor's Insert field menu."""
+
+    key = models.CharField(
+        max_length=60,
+        unique=True,
+        validators=[
+            RegexValidator(
+                r"^[a-z][a-z0-9_]*$",
+                "Key must start with a letter and use lowercase letters, numbers, or underscores.",
+            )
+        ],
+    )
+    label = models.CharField(max_length=100)
+    source = models.CharField(max_length=40, default="custom")
+    default_value = models.CharField(max_length=255, blank=True)
+    sort_order = models.PositiveIntegerField(default=100)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["sort_order", "label", "id"]
+
+    def __str__(self):
+        return f"{{{{{self.key}}}}} ({self.label})"

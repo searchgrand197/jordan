@@ -1,30 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
-import FaIcon from '../../components/manage/FaIcon'
+import DynamicFieldsManager from '../../components/certificate/DynamicFieldsManager'
 import LoadingState from '../../components/certificate/LoadingState'
+import SignatureModal from '../../components/certificate/SignatureModal'
+import Modal from '../../components/common/Modal'
+import FaIcon from '../../components/manage/FaIcon'
+import {
+  CERTIFICATE_FONT_GROUPS,
+  cssFontFamily,
+} from '../../constants/certificateFonts'
 import { useToast } from '../../hooks/useToast'
 import { certificateService } from '../../services/certificateService'
-import { detectTextOnCertificateImage } from '../../utils/certificateOcr'
 
-const PLACEHOLDERS = [
-  'student_name',
-  'course_name',
-  'certificate_id',
-  'completion_date',
-  'issue_date',
-  'institute_name',
-  'grade',
-  'duration',
-  'enrollment_number',
-]
-
-const FONT_FAMILIES = [
-  { value: 'cormorant', label: 'Cormorant Garamond' },
-  { value: 'script', label: 'Great Vibes (script)' },
-  { value: 'times', label: 'Times' },
-  { value: 'helvetica', label: 'Helvetica' },
-  { value: 'courier', label: 'Courier' },
+const DEFAULT_PLACEHOLDERS = [
+  { key: 'student_name', label: 'Student name', is_active: true },
+  { key: 'course_name', label: 'Course name', is_active: true },
+  { key: 'certificate_id', label: 'Certificate ID', is_active: true },
+  { key: 'completion_date', label: 'Completion date', is_active: true },
+  { key: 'issue_date', label: 'Issue date', is_active: true },
+  { key: 'institute_name', label: 'Institute name', is_active: true },
+  { key: 'grade', label: 'Grade', is_active: true },
+  { key: 'duration', label: 'Duration', is_active: true },
+  { key: 'enrollment_number', label: 'Enrollment number', is_active: true },
 ]
 
 const DEFAULT_LAYOUT = {
@@ -75,8 +73,6 @@ function clamp(n, min, max) {
   return Math.min(max, Math.max(min, n))
 }
 
-const STARTER_IDS = new Set(['title', 'student', 'course'])
-
 function nextZIndex(elements) {
   const max = (elements || []).reduce((acc, el) => Math.max(acc, Number(el.zIndex) || 0), 0)
   return max + 1
@@ -88,26 +84,6 @@ function elementLabel(el) {
   if (el.type === 'image') return 'Image'
   if (el.type === 'dynamic') return el.placeholder || 'Field'
   return el.text || 'Text'
-}
-
-function isPdfBackground(file, url) {
-  if (file && String(file.type || '').includes('pdf')) return true
-  if (file && /\.pdf$/i.test(file.name || '')) return true
-  if (url && /\.pdf(\?|$)/i.test(String(url))) return true
-  return false
-}
-
-function cssFontFamily(family) {
-  const key = (family || 'helvetica').toLowerCase()
-  if (key === 'cormorant' || key === 'cormorant-garamond' || key === 'garamond' || key === 'cormorantgaramond') {
-    return '"Cormorant Garamond", Georgia, "Times New Roman", serif'
-  }
-  if (key === 'script' || key === 'great-vibes' || key === 'greatvibes' || key === 'cursive') {
-    return '"Great Vibes", "Segoe Script", "Brush Script MT", cursive'
-  }
-  if (key === 'times' || key === 'times-roman' || key === 'serif') return 'Times New Roman, Times, serif'
-  if (key === 'courier' || key === 'mono' || key === 'monospace') return 'Courier New, Courier, monospace'
-  return 'Helvetica, Arial, sans-serif'
 }
 
 export default function TemplateEditorPage() {
@@ -131,10 +107,14 @@ export default function TemplateEditorPage() {
   const [backgroundUrl, setBackgroundUrl] = useState('')
   const [zoom, setZoom] = useState(1)
   const [showFieldMenu, setShowFieldMenu] = useState(false)
+  const [fields, setFields] = useState(DEFAULT_PLACEHOLDERS)
+  const [manageFieldsOpen, setManageFieldsOpen] = useState(false)
+  const [signatureOpen, setSignatureOpen] = useState(false)
+  const [instituteSignatureUrl, setInstituteSignatureUrl] = useState('')
+  const [instituteSignatory, setInstituteSignatory] = useState('')
   const [editingId, setEditingId] = useState(null)
   const editInputRef = useRef(null)
   const [canvasTool, setCanvasTool] = useState('select')
-  const [ocrRunning, setOcrRunning] = useState(false)
   const eraseDraftRef = useRef(null)
   const [eraseDraft, setEraseDraft] = useState(null)
 
@@ -148,6 +128,29 @@ export default function TemplateEditorPage() {
     if (!backgroundFile || !backgroundPreview.startsWith('blob:')) return undefined
     return () => URL.revokeObjectURL(backgroundPreview)
   }, [backgroundFile, backgroundPreview])
+
+  useEffect(() => {
+    let alive = true
+    certificateService
+      .listFields()
+      .then((data) => {
+        if (!alive) return
+        const rows = Array.isArray(data) ? data : data?.results || []
+        if (rows.length) setFields(rows)
+      })
+      .catch(() => {})
+    certificateService
+      .settings()
+      .then((s) => {
+        if (!alive || !s) return
+        setInstituteSignatureUrl(s.signature_image_url || '')
+        setInstituteSignatory(s.authorized_signatory || '')
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
 
   useEffect(() => {
     if (isCreate) return undefined
@@ -302,60 +305,28 @@ export default function TemplateEditorPage() {
     })
   }
 
-  const convertCertificatePhoto = async (imageUrl) => {
-    if (!imageUrl) {
-      showToast('Choose a certificate image (PNG, JPG, or WebP).', 'error')
-      return
-    }
-    setOcrRunning(true)
-    showToast('Reading the certificate…', 'info')
-    try {
-      const kept = elements.filter(
-        (el) => !STARTER_IDS.has(el.id) && !String(el.id || '').startsWith('ocr-'),
-      )
-      const { elements: detected, lineCount } = await detectTextOnCertificateImage(imageUrl, {
-        startZ: nextZIndex(kept),
-      })
-      if (!detected.length) {
-        showToast(
-          lineCount
-            ? 'The photo was read, but the words were not clear enough. Use a sharper image.'
-            : 'No words found on this image. Use a clear certificate photo.',
-          'error',
-        )
-        return
-      }
-      pushLayout({ ...layout, elements: [...kept, ...detected] })
-      setSelectedId(detected.find((el) => el.type !== 'cover')?.id || null)
-      setCanvasTool('select')
-      const textCount = detected.filter((el) => el.type !== 'cover').length
-      showToast(`This certificate is editable. Click any of the ${textCount} text blocks to change the words.`, 'success')
-    } catch (err) {
-      showToast(err?.message || 'Could not read this certificate.', 'error')
-    } finally {
-      setOcrRunning(false)
-    }
-  }
-
-  const makeEditableFromPhoto = () => {
-    if (isPdfBackground(backgroundFile, backgroundUrl)) {
-      showToast('Save the certificate as a PNG or JPG first. PDF files stay as a picture.', 'error')
-      return
-    }
-    convertCertificatePhoto(backgroundPreview)
-  }
-
   const onCertificatePhoto = (event) => {
     const file = event.target.files?.[0] || null
     event.target.value = ''
     setBackgroundFile(file)
-    if (!file) return
-    if (isPdfBackground(file, '')) {
-      showToast('PDF stays as the background. Export a PNG or JPG if you want the words editable.', 'info')
-      return
+    if (!file || !file.type?.startsWith('image/')) return
+    const probeUrl = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      const detected = img.naturalHeight > img.naturalWidth ? 'portrait' : 'landscape'
+      setOrientation((prev) => {
+        if (prev !== detected) {
+          showToast(
+            `Switched page orientation to A4 ${detected === 'portrait' ? 'Portrait' : 'Landscape'} to match photo.`,
+            'info',
+          )
+        }
+        return detected
+      })
+      URL.revokeObjectURL(probeUrl)
     }
-    const url = URL.createObjectURL(file)
-    convertCertificatePhoto(url).finally(() => URL.revokeObjectURL(url))
+    img.onerror = () => URL.revokeObjectURL(probeUrl)
+    img.src = probeUrl
   }
 
   const canvasPercentFromEvent = (event) => {
@@ -424,9 +395,10 @@ export default function TemplateEditorPage() {
     return created.id
   }
 
-  const onImageFile = async (event) => {
-    const file = event.target.files?.[0]
-    event.target.value = ''
+  const uploadAndInsertImage = async (
+    file,
+    { x = 50, y = 75, width = 18, successMessage = 'Image added.' } = {},
+  ) => {
     if (!file) return
     setUploadingAsset(true)
     try {
@@ -436,16 +408,32 @@ export default function TemplateEditorPage() {
         type: 'image',
         src: asset.path || asset.url,
         previewUrl: asset.url,
-        x: 50,
-        y: 75,
-        width: 18,
+        x,
+        y,
+        width,
       })
-      showToast('Image added.', 'success')
+      showToast(successMessage, 'success')
     } catch (err) {
       showToast(err?.response?.data?.detail || 'Image upload failed.', 'error')
     } finally {
       setUploadingAsset(false)
     }
+  }
+
+  const onImageFile = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    await uploadAndInsertImage(file)
+  }
+
+  const handleInsertSignature = async (file) => {
+    await uploadAndInsertImage(file, {
+      x: 75,
+      y: 78,
+      width: 18,
+      successMessage: 'Signature added. Drag to position it.',
+    })
+    setSignatureOpen(false)
   }
 
   const deleteElement = (id) => {
@@ -610,36 +598,50 @@ export default function TemplateEditorPage() {
   if (loading) return <LoadingState />
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[1fr_17rem_16rem]">
-      <div className="space-y-4">
-        <div className="cert-card flex flex-wrap items-end gap-3 p-4">
-          <label className="min-w-[12rem] flex-1 text-sm font-medium">
-            Template name
-            <input className="cert-input mt-1" value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <label className="text-sm font-medium">
-            Orientation
-            <select className="cert-input mt-1" value={orientation} onChange={(e) => setOrientation(e.target.value)}>
-              <option value="landscape">Landscape</option>
-              <option value="portrait">Portrait</option>
-            </select>
-          </label>
-          <label className="text-sm font-medium">
-            Background PNG/JPG/WebP/PDF
-            <input
-              className="cert-input mt-1"
-              type="file"
-              accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf"
-              onChange={onCertificatePhoto}
-            />
-            {backgroundUrl && !backgroundFile ? (
-              <span className="mt-1 block text-xs text-[var(--cert-muted)]">Current background attached.</span>
-            ) : null}
-          </label>
-          <div className="flex flex-wrap gap-2">
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_16rem_16rem]">
+      <div className="min-w-0 space-y-4">
+        <div className="cert-card flex flex-wrap items-end justify-between gap-3 p-4">
+          <div className="flex min-w-0 flex-1 flex-wrap items-end gap-3">
+            <Link
+              to="/certificate/templates"
+              className="cert-btn-outline cert-icon-btn"
+              title="Back to templates"
+              aria-label="Back to templates"
+            >
+              <FaIcon icon="arrowLeft" className="h-3.5 w-3.5" />
+            </Link>
+            <label className="min-w-[12rem] flex-1 text-xs font-semibold tracking-wide text-[var(--cert-muted)] uppercase">
+              Template name
+              <input className="cert-input mt-1 font-normal" value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <label className="w-36 text-xs font-semibold tracking-wide text-[var(--cert-muted)] uppercase">
+              Orientation
+              <select className="cert-input mt-1 font-normal" value={orientation} onChange={(e) => setOrientation(e.target.value)}>
+                <option value="landscape">Landscape</option>
+                <option value="portrait">Portrait</option>
+              </select>
+            </label>
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-semibold tracking-wide text-[var(--cert-muted)] uppercase">
+                Background
+              </span>
+              <label className="cert-btn-outline cursor-pointer">
+                <FaIcon icon="upload" className="h-3.5 w-3.5" />
+                <span>{backgroundFile ? 'Replace photo' : backgroundUrl ? 'Change photo' : 'Upload photo/PDF'}</span>
+                <input
+                  className="sr-only"
+                  type="file"
+                  accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf"
+                  onChange={onCertificatePhoto}
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className="cert-btn-outline inline-flex h-9 w-9 items-center justify-center p-0"
+              className="cert-btn-outline cert-icon-btn"
               onClick={undo}
               disabled={historyIndex <= 0}
               title="Undo"
@@ -649,7 +651,7 @@ export default function TemplateEditorPage() {
             </button>
             <button
               type="button"
-              className="cert-btn-outline inline-flex h-9 w-9 items-center justify-center p-0"
+              className="cert-btn-outline cert-icon-btn"
               onClick={redo}
               disabled={historyIndex >= history.length - 1}
               title="Redo"
@@ -657,44 +659,45 @@ export default function TemplateEditorPage() {
             >
               <FaIcon icon="redo" className="h-3.5 w-3.5" />
             </button>
-            <button type="button" className="cert-btn-outline" onClick={() => setZoom((z) => clamp(z - 0.1, 0.6, 1.6))}>
-              −
-            </button>
-            <span className="self-center text-xs text-[var(--cert-muted)]">{Math.round(zoom * 100)}%</span>
-            <button type="button" className="cert-btn-outline" onClick={() => setZoom((z) => clamp(z + 0.1, 0.6, 1.6))}>
-              +
+            <div className="flex items-center gap-1 rounded-[0.625rem] border border-[var(--cert-line)] bg-[var(--cert-ivory)]/50 px-1 py-0.5">
+              <button
+                type="button"
+                className="cert-btn-outline cert-icon-btn border-0 bg-transparent"
+                onClick={() => setZoom((z) => clamp(z - 0.1, 0.6, 1.6))}
+                title="Zoom out"
+                aria-label="Zoom out"
+              >
+                <FaIcon icon="zoomOut" className="h-3.5 w-3.5" />
+              </button>
+              <span className="min-w-10 text-center text-xs font-semibold text-[var(--cert-navy)]">
+                {Math.round(zoom * 100)}%
+              </span>
+              <button
+                type="button"
+                className="cert-btn-outline cert-icon-btn border-0 bg-transparent"
+                onClick={() => setZoom((z) => clamp(z + 0.1, 0.6, 1.6))}
+                title="Zoom in"
+                aria-label="Zoom in"
+              >
+                <FaIcon icon="zoomIn" className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <button type="button" className="cert-btn-primary" disabled={saving} onClick={save}>
+              <FaIcon icon="check" className="h-3.5 w-3.5" />
+              {saving ? 'Saving…' : 'Save & publish'}
             </button>
           </div>
-          <button type="button" className="cert-btn-primary" disabled={saving} onClick={save}>
-            {saving ? 'Saving…' : 'Save & publish version'}
-          </button>
-          <Link
-            to="/certificate/templates"
-            className="cert-btn-outline inline-flex h-9 w-9 items-center justify-center p-0"
-            title="Back"
-            aria-label="Back"
-          >
-            <FaIcon icon="chevronLeft" className="h-3.5 w-3.5" />
-          </Link>
+          {backgroundFile || backgroundUrl ? (
+            <p className="w-full text-xs text-[var(--cert-muted)]">
+              Background: <span className="font-medium text-[var(--cert-navy)]">{backgroundFile?.name || 'Attached file'}</span>
+            </p>
+          ) : null}
         </div>
 
-        <div className="cert-card flex flex-wrap gap-2 p-3">
+        <div className="cert-card flex flex-wrap items-center gap-2 p-3">
           <button
             type="button"
-            className="cert-btn-primary min-h-9 text-xs"
-            disabled={ocrRunning || !backgroundPreview || isPdfBackground(backgroundFile, backgroundUrl)}
-            onClick={makeEditableFromPhoto}
-            title={
-              isPdfBackground(backgroundFile, backgroundUrl)
-                ? 'Export the certificate as PNG/JPG first — PDF cannot be OCR’d'
-                : 'Detect printed text and turn it into editable layers'
-            }
-          >
-            {ocrRunning ? 'Reading certificate…' : 'Make text editable'}
-          </button>
-          <button
-            type="button"
-            className={`cert-btn-outline min-h-9 text-xs ${canvasTool === 'erase' ? 'ring-2 ring-[var(--cert-gold)]' : ''}`}
+            className={`cert-btn-outline cert-btn-sm ${canvasTool === 'erase' ? 'ring-2 ring-[var(--cert-gold)]' : ''}`}
             onClick={() => {
               setCanvasTool((t) => (t === 'erase' ? 'select' : 'erase'))
               setSelectedId(null)
@@ -703,41 +706,72 @@ export default function TemplateEditorPage() {
             aria-pressed={canvasTool === 'erase'}
             title="Click and drag on the photo to cover old print"
           >
+            <FaIcon icon="eraser" className="h-3.5 w-3.5" />
             {canvasTool === 'erase' ? 'Erase on (drag)' : 'Erase / Cover'}
           </button>
-          <button type="button" className="cert-btn-outline min-h-9 text-xs" onClick={addText}>
+          <button type="button" className="cert-btn-outline cert-btn-sm" onClick={addText}>
+            <FaIcon icon="font" className="h-3.5 w-3.5" />
             Add text
           </button>
           <div className="relative">
             <button
               type="button"
-              className="cert-btn-outline min-h-9 text-xs"
+              className="cert-btn-outline cert-btn-sm"
               onClick={() => setShowFieldMenu((v) => !v)}
               aria-expanded={showFieldMenu}
             >
+              <FaIcon icon="code" className="h-3.5 w-3.5" />
               Insert field
             </button>
             {showFieldMenu ? (
-              <div className="absolute left-0 z-20 mt-1 max-h-56 w-52 overflow-auto rounded-[var(--cert-radius)] border border-[var(--cert-line)] bg-white p-2 shadow-lg">
-                {PLACEHOLDERS.map((key) => (
+              <div className="absolute left-0 z-20 mt-1 w-64 rounded-[var(--cert-radius)] border border-[var(--cert-line)] bg-white p-2 shadow-lg">
+                <div className="max-h-56 space-y-0.5 overflow-auto">
+                  {fields
+                    .filter((f) => f.is_active !== false)
+                    .map((field) => (
+                      <button
+                        key={field.key}
+                        type="button"
+                        className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-[var(--cert-gold-soft)]"
+                        onClick={() => addDynamic(field.key)}
+                      >
+                        <span className="truncate font-medium text-[var(--cert-navy)]">{field.label}</span>
+                        <code className="shrink-0 text-[0.68rem] text-[var(--cert-muted)]">{`{{${field.key}}}`}</code>
+                      </button>
+                    ))}
+                </div>
+                <div className="mt-1.5 border-t border-[var(--cert-line)] pt-1.5">
                   <button
-                    key={key}
                     type="button"
-                    className="block w-full rounded px-2 py-1.5 text-left text-xs hover:bg-[var(--cert-gold-soft)]"
-                    onClick={() => addDynamic(key)}
+                    className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs font-semibold text-[var(--cert-navy)] hover:bg-[var(--cert-ivory)]"
+                    onClick={() => {
+                      setShowFieldMenu(false)
+                      setManageFieldsOpen(true)
+                    }}
                   >
-                    {`{{${key}}}`}
+                    <FaIcon icon="settings" className="h-3 w-3" />
+                    Add / manage fields
                   </button>
-                ))}
+                </div>
               </div>
             ) : null}
           </div>
           <button
             type="button"
-            className="cert-btn-outline min-h-9 text-xs"
+            className="cert-btn-outline cert-btn-sm"
+            disabled={uploadingAsset}
+            onClick={() => setSignatureOpen(true)}
+          >
+            <FaIcon icon="pen" className="h-3.5 w-3.5" />
+            Add signature
+          </button>
+          <button
+            type="button"
+            className="cert-btn-outline cert-btn-sm"
             disabled={uploadingAsset}
             onClick={() => imageInputRef.current?.click()}
           >
+            <FaIcon icon="image" className="h-3.5 w-3.5" />
             {uploadingAsset ? 'Uploading…' : 'Add image'}
           </button>
           <input
@@ -747,18 +781,22 @@ export default function TemplateEditorPage() {
             accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
             onChange={onImageFile}
           />
-          <button type="button" className="cert-btn-outline min-h-9 text-xs" onClick={addQr} disabled={hasQr}>
+          <button type="button" className="cert-btn-outline cert-btn-sm" onClick={addQr} disabled={hasQr}>
+            <FaIcon icon="qrcode" className="h-3.5 w-3.5" />
             Add QR
           </button>
+          <span className="ml-auto hidden rounded-full bg-[var(--cert-ivory)] px-2.5 py-1 text-[0.68rem] font-semibold text-[var(--cert-navy)] sm:inline-flex">
+            {orientation === 'portrait' ? 'A4 Portrait · 210 × 297 mm' : 'A4 Landscape · 297 × 210 mm'}
+          </span>
           {canvasTool === 'erase' ? (
             <p className="w-full text-[0.7rem] text-[var(--cert-muted)]">
-              Drag on the certificate to cover old print. Then Add text / field / image on top. Press Erase again to
+              Drag on the certificate to cover old print. Then Add text / field / signature on top. Press Erase again to
               exit.
             </p>
           ) : (
             <p className="w-full text-[0.7rem] text-[var(--cert-muted)]">
-              Choose a certificate photo above. The printed words become text you can click and rewrite. The picture
-              stays underneath.
+              Upload a photo or PDF, then place text, dynamic fields, signatures, images, or a QR code inside the dashed
+              A4 print-safe frame.
             </p>
           )}
         </div>
@@ -789,6 +827,10 @@ export default function TemplateEditorPage() {
               setSelectedId(null)
             }}
           >
+            <div
+              className="pointer-events-none absolute inset-[2.2%] rounded-[2px] border border-dashed border-[var(--cert-navy)]/20"
+              aria-hidden
+            />
             {[...elements]
               .sort((a, b) => (Number(a.zIndex) || 0) - (Number(b.zIndex) || 0))
               .map((el) => {
@@ -971,8 +1013,11 @@ export default function TemplateEditorPage() {
               <div
                 className="absolute z-50 flex -translate-x-1/2 items-center gap-1 rounded-full border border-[var(--cert-line)] bg-white px-1.5 py-1 shadow-lg"
                 style={{
-                  left: `${selected.x}%`,
-                  top: `calc(${selected.y}% - 2.75rem)`,
+                  left: `${clamp(selected.x, 12, 88)}%`,
+                  top:
+                    Number(selected.y) < 14
+                      ? `calc(${selected.y}% + 2.25rem)`
+                      : `calc(${selected.y}% - 2.75rem)`,
                 }}
                 onClick={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
@@ -980,7 +1025,7 @@ export default function TemplateEditorPage() {
                 {(selected.type === 'text' || selected.type === 'dynamic') ? (
                   <button
                     type="button"
-                    className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[0.7rem] font-semibold text-[var(--cert-navy)] hover:bg-[var(--cert-gold-soft)]"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--cert-navy)] hover:bg-[var(--cert-gold-soft)]"
                     onClick={() => startInlineEdit(selected)}
                     title="Edit text"
                     aria-label="Edit text"
@@ -1052,7 +1097,7 @@ export default function TemplateEditorPage() {
         <div className="flex flex-wrap gap-2 border-t border-[var(--cert-line)] pt-3">
           <button
             type="button"
-            className="cert-btn-outline inline-flex h-9 w-9 items-center justify-center p-0"
+            className="cert-btn-outline cert-icon-btn"
             disabled={!selected}
             onClick={() => moveLayer('forward')}
             title="Bring forward"
@@ -1062,7 +1107,7 @@ export default function TemplateEditorPage() {
           </button>
           <button
             type="button"
-            className="cert-btn-outline inline-flex h-9 w-9 items-center justify-center p-0"
+            className="cert-btn-outline cert-icon-btn"
             disabled={!selected}
             onClick={() => moveLayer('back')}
             title="Send back"
@@ -1072,7 +1117,7 @@ export default function TemplateEditorPage() {
           </button>
           <button
             type="button"
-            className="cert-btn-outline inline-flex h-9 w-9 items-center justify-center p-0 text-[var(--cert-danger)]"
+            className="cert-btn-outline cert-icon-btn cert-icon-btn--danger"
             disabled={!selected}
             onClick={deleteSelected}
             title="Delete selected"
@@ -1107,7 +1152,7 @@ export default function TemplateEditorPage() {
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    className="cert-btn-outline inline-flex h-9 w-9 items-center justify-center p-0"
+                    className="cert-btn-outline cert-icon-btn"
                     onClick={() => startInlineEdit(selected)}
                     title="Edit text"
                     aria-label="Edit text"
@@ -1116,7 +1161,7 @@ export default function TemplateEditorPage() {
                   </button>
                   <button
                     type="button"
-                    className="cert-btn-outline inline-flex h-9 w-9 items-center justify-center p-0 text-[var(--cert-danger)]"
+                    className="cert-btn-outline cert-icon-btn cert-icon-btn--danger"
                     onClick={deleteSelected}
                     title="Delete"
                     aria-label="Delete"
@@ -1148,18 +1193,69 @@ export default function TemplateEditorPage() {
                     onChange={(e) => updateSelected({ color: e.target.value })}
                   />
                 </label>
-                <label className="block text-xs font-medium">
-                  Align
-                  <select
-                    className="cert-input mt-1"
-                    value={selected.align || 'center'}
-                    onChange={(e) => updateSelected({ align: e.target.value })}
-                  >
-                    <option value="left">Left</option>
-                    <option value="center">Center</option>
-                    <option value="right">Right</option>
-                  </select>
-                </label>
+                <div>
+                  <span className="block text-xs font-medium">Align &amp; style</span>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {[
+                      ['left', 'alignLeft', 'Align left'],
+                      ['center', 'alignCenter', 'Align center'],
+                      ['right', 'alignRight', 'Align right'],
+                    ].map(([val, iconKey, label]) => {
+                      const active = (selected.align || 'center') === val
+                      return (
+                        <button
+                          key={val}
+                          type="button"
+                          className={`cert-btn-outline cert-icon-btn ${
+                            active ? 'bg-[var(--cert-gold-soft)] ring-1 ring-[var(--cert-navy)]' : ''
+                          }`}
+                          onClick={() => updateSelected({ align: val })}
+                          title={label}
+                          aria-label={label}
+                          aria-pressed={active}
+                        >
+                          <FaIcon icon={iconKey} className="h-3.5 w-3.5" />
+                        </button>
+                      )
+                    })}
+                    <button
+                      type="button"
+                      className={`cert-btn-outline cert-icon-btn ${
+                        (selected.fontWeight || 'normal') === 'bold'
+                          ? 'bg-[var(--cert-gold-soft)] ring-1 ring-[var(--cert-navy)]'
+                          : ''
+                      }`}
+                      onClick={() =>
+                        updateSelected({
+                          fontWeight: (selected.fontWeight || 'normal') === 'bold' ? 'normal' : 'bold',
+                        })
+                      }
+                      title="Bold"
+                      aria-label="Bold"
+                      aria-pressed={(selected.fontWeight || 'normal') === 'bold'}
+                    >
+                      <FaIcon icon="bold" className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      className={`cert-btn-outline cert-icon-btn ${
+                        (selected.fontStyle || 'normal') === 'italic'
+                          ? 'bg-[var(--cert-gold-soft)] ring-1 ring-[var(--cert-navy)]'
+                          : ''
+                      }`}
+                      onClick={() =>
+                        updateSelected({
+                          fontStyle: (selected.fontStyle || 'normal') === 'italic' ? 'normal' : 'italic',
+                        })
+                      }
+                      title="Italic"
+                      aria-label="Italic"
+                      aria-pressed={(selected.fontStyle || 'normal') === 'italic'}
+                    >
+                      <FaIcon icon="italic" className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
                 <label className="block text-xs font-medium">
                   Font family
                   <select
@@ -1168,33 +1264,15 @@ export default function TemplateEditorPage() {
                     onChange={(e) => updateSelected({ fontFamily: e.target.value })}
                     style={{ fontFamily: cssFontFamily(selected.fontFamily || 'cormorant') }}
                   >
-                    {FONT_FAMILIES.map((f) => (
-                      <option key={f.value} value={f.value} style={{ fontFamily: cssFontFamily(f.value) }}>
-                        {f.label}
-                      </option>
+                    {CERTIFICATE_FONT_GROUPS.map((group) => (
+                      <optgroup key={group.label} label={group.label}>
+                        {group.fonts.map((f) => (
+                          <option key={f.value} value={f.value} style={{ fontFamily: f.css }}>
+                            {f.label}
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
-                  </select>
-                </label>
-                <label className="block text-xs font-medium">
-                  Font weight
-                  <select
-                    className="cert-input mt-1"
-                    value={selected.fontWeight || 'normal'}
-                    onChange={(e) => updateSelected({ fontWeight: e.target.value })}
-                  >
-                    <option value="normal">Normal</option>
-                    <option value="bold">Bold</option>
-                  </select>
-                </label>
-                <label className="block text-xs font-medium">
-                  Style
-                  <select
-                    className="cert-input mt-1"
-                    value={selected.fontStyle || 'normal'}
-                    onChange={(e) => updateSelected({ fontStyle: e.target.value })}
-                  >
-                    <option value="normal">Regular</option>
-                    <option value="italic">Italic</option>
                   </select>
                 </label>
                 <label className="block text-xs font-medium">
@@ -1282,7 +1360,7 @@ export default function TemplateEditorPage() {
                 </label>
                 <button
                   type="button"
-                  className="cert-btn-outline inline-flex h-9 w-9 items-center justify-center p-0 text-[var(--cert-danger)]"
+                  className="cert-btn-outline cert-icon-btn cert-icon-btn--danger"
                   onClick={deleteSelected}
                   title="Delete cover"
                   aria-label="Delete cover"
@@ -1310,7 +1388,7 @@ export default function TemplateEditorPage() {
                 </label>
                 <button
                   type="button"
-                  className="cert-btn-outline inline-flex h-9 w-9 items-center justify-center p-0 text-[var(--cert-danger)]"
+                  className="cert-btn-outline cert-icon-btn cert-icon-btn--danger"
                   onClick={deleteSelected}
                   title="Delete"
                   aria-label="Delete"
@@ -1323,11 +1401,30 @@ export default function TemplateEditorPage() {
         ) : (
           <p className="text-xs text-[var(--cert-muted)]">
             {backgroundPreview
-              ? 'Select a layer, or use Make editable / Erase to turn the photo into a design.'
-              : 'Upload a certificate photo, then Make editable or add overlays.'}
+              ? 'Select a layer on the canvas, or add text, dynamic fields, images, or cover blocks.'
+              : 'Upload a certificate background or add text and dynamic fields to design your template.'}
           </p>
         )}
       </aside>
+
+      <Modal
+        isOpen={manageFieldsOpen}
+        onClose={() => setManageFieldsOpen(false)}
+        title="Manage certificate fields"
+        description="Changes update the Insert field menu immediately."
+        size="wide"
+      >
+        <DynamicFieldsManager embedded onFieldsChange={setFields} />
+      </Modal>
+
+      <SignatureModal
+        isOpen={signatureOpen}
+        onClose={() => setSignatureOpen(false)}
+        onInsert={handleInsertSignature}
+        busy={uploadingAsset}
+        savedSignatureUrl={instituteSignatureUrl}
+        defaultSignatory={instituteSignatory}
+      />
     </div>
   )
 }

@@ -146,10 +146,10 @@ export default function ProductOptionsEditor({ product, onChange }) {
         name: newVariant.name.trim(),
         price: newVariant.price,
         compare_at_price: newVariant.compare_at_price || null,
-        stock_quantity: Number(newVariant.stock_quantity || 0),
         shade_hex: newVariant.shade_hex || '',
         stock_quantity: Number(newVariant.stock_quantity || 0),
       })
+      syncFromProduct(updated)
       setNewVariant({ name: '', price: '', compare_at_price: '', shade_hex: '', stock_quantity: '0' })
       showToast('Option added.', 'success')
     } catch (err) {

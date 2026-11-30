@@ -6,7 +6,7 @@ from django.db.models import Count, Q
 from django.http import FileResponse, HttpResponse
 from django.utils import timezone
 from django.utils.text import slugify
-from rest_framework import status, viewsets
+from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import (
     action,
     api_view,
@@ -27,6 +27,7 @@ from .models import (
     Certificate,
     CertificateEmailLog,
     CertificateEnrollment,
+    CertificateField,
     CertificateJob,
     CertificateStudent,
     CertificateTemplate,
@@ -37,6 +38,7 @@ from .models import (
 )
 from .serializers import (
     AuditLogSerializer,
+    CertificateFieldSerializer,
     CertificateSerializer,
     CourseCertSerializer,
     CourseCertWriteSerializer,
@@ -373,13 +375,16 @@ class TemplateViewSet(viewsets.ModelViewSet):
         return Response(TemplateSerializer(clone, context={"request": request}).data, status=201)
 
 
-class CertificateViewSet(viewsets.ReadOnlyModelViewSet):
+class CertificateViewSet(mixins.DestroyModelMixin, viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticated, IsStaffUser]
     pagination_class = CertificatePagination
     serializer_class = CertificateSerializer
     queryset = Certificate.objects.select_related(
         "student", "course", "group", "template_version__template"
     )
+
+    def perform_destroy(self, instance):
+        services.delete_certificate(instance)
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -418,6 +423,7 @@ class CertificateViewSet(viewsets.ReadOnlyModelViewSet):
                 "grade": data.get("grade") or "",
                 "completion_date": data.get("completion_date"),
                 "issue_date": data.get("issue_date"),
+                "custom_data": data.get("custom_data") or {},
                 "force_reissue": bool(data.get("force_reissue")),
                 # Default on: certificates are for shop course graduates and should be emailed.
                 "send_email": bool(data.get("send_email", True)),
@@ -431,7 +437,62 @@ class CertificateViewSet(viewsets.ReadOnlyModelViewSet):
         cert = self.get_object()
         if not cert.pdf:
             return Response({"detail": "PDF not available."}, status=404)
-        return FileResponse(cert.pdf.open("rb"), as_attachment=True, filename=f"{cert.public_id}.pdf")
+        fit_a4 = str(request.query_params.get("fit_a4", "")).strip().lower() in {"1", "true", "yes"}
+        inline = str(request.query_params.get("inline", "")).strip().lower() in {"1", "true", "yes"}
+        if not fit_a4:
+            return FileResponse(
+                cert.pdf.open("rb"),
+                as_attachment=not inline,
+                filename=f"{cert.public_id}.pdf",
+            )
+        try:
+            cert.pdf.open("rb")
+            raw = cert.pdf.read()
+        finally:
+            try:
+                cert.pdf.close()
+            except OSError:
+                pass
+        fitted = services.fit_pdf_for_a4_print(raw)
+        disposition = "inline" if inline else "attachment"
+        response = HttpResponse(fitted, content_type="application/pdf")
+        response["Content-Disposition"] = f'{disposition}; filename="{cert.public_id}.pdf"'
+        return response
+
+    @action(detail=False, methods=["post"], url_path="print-bundle")
+    def print_bundle(self, request):
+        """Return one merged PDF for all requested certificates so staff can print in one dialog."""
+        cert_ids = request.data.get("certificate_ids") or []
+        public_ids = request.data.get("public_ids") or []
+        if not cert_ids and not public_ids:
+            return Response({"detail": "Select at least one certificate to print."}, status=400)
+
+        qs = self.get_queryset()
+        if cert_ids:
+            try:
+                parsed_ids = [int(cid) for cid in cert_ids]
+            except (TypeError, ValueError):
+                return Response({"detail": "Invalid certificate IDs."}, status=400)
+            by_id = {c.id: c for c in qs.filter(id__in=parsed_ids)}
+            ordered = [by_id[cid] for cid in parsed_ids if cid in by_id]
+        else:
+            by_pub = {c.public_id: c for c in qs.filter(public_id__in=public_ids)}
+            ordered = [by_pub[str(pid)] for pid in public_ids if str(pid) in by_pub]
+
+        if not ordered:
+            return Response({"detail": "No matching certificates found."}, status=404)
+        try:
+            merged = services.merge_certificate_pdfs(ordered)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=404)
+
+        fit_a4 = request.data.get("fit_a4", True)
+        if fit_a4 not in (False, "false", "0", 0):
+            merged = services.fit_pdf_for_a4_print(merged)
+
+        response = HttpResponse(merged, content_type="application/pdf")
+        response["Content-Disposition"] = 'inline; filename="certificates-bundle.pdf"'
+        return response
 
     @action(detail=True, methods=["post"])
     def revoke(self, request, pk=None):
@@ -451,6 +512,7 @@ class CertificateViewSet(viewsets.ReadOnlyModelViewSet):
             grade=request.data.get("grade") or cert.grade,
             completion_date=request.data.get("completion_date") or cert.completion_date,
             issue_date=request.data.get("issue_date"),
+            custom_data=request.data.get("custom_data") or cert.custom_data,
             user=request.user,
             force_reissue=True,
         )
@@ -561,6 +623,31 @@ class EmailTemplateViewSet(viewsets.ModelViewSet):
             EmailTemplate.objects.exclude(pk=obj.pk).update(is_default=False)
 
 
+class FieldViewSet(viewsets.ModelViewSet):
+    """CRUD for dynamic certificate placeholders shown in Insert field."""
+
+    permission_classes = [IsAuthenticated, IsStaffUser]
+    pagination_class = None
+    serializer_class = CertificateFieldSerializer
+    queryset = CertificateField.objects.all()
+
+    def list(self, request, *args, **kwargs):
+        services.ensure_default_fields()
+        return super().list(request, *args, **kwargs)
+
+    @action(detail=False, methods=["get"])
+    def sources(self, request):
+        return Response(
+            [{"value": val, "label": label} for val, label in services.BUILTIN_FIELD_SOURCES]
+        )
+
+    @action(detail=False, methods=["post"], url_path="restore-defaults")
+    def restore_defaults(self, request):
+        services.restore_default_fields()
+        serializer = self.get_serializer(self.get_queryset(), many=True)
+        return Response(serializer.data)
+
+
 class JobViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticated, IsStaffUser]
     serializer_class = JobSerializer
@@ -646,6 +733,11 @@ def _public_verify_payload(cert, institute, *, valid, message):
         "duration": getattr(cert.course, "duration_text", "") or "",
         "replaces": cert.replaces.public_id if cert.replaces_id else "",
         "superseded_by": superseded.public_id if superseded else "",
+        "download_url": (
+            f"/api/certificates/verify/{cert.public_id}/download/"
+            if valid and cert.pdf
+            else ""
+        ),
         "message": message,
     }
 
@@ -674,6 +766,7 @@ def verify_certificate(request, public_id):
             "duration": "",
             "replaces": "",
             "superseded_by": "",
+            "download_url": "",
             "message": "No certificate was found for this serial number.",
         }
         return Response(PublicVerifySerializer(payload).data, status=404)
@@ -695,3 +788,23 @@ def verify_certificate(request, public_id):
         message = f"This certificate is not currently valid (status: {cert.status})."
     payload = _public_verify_payload(cert, institute, valid=False, message=message)
     return Response(PublicVerifySerializer(payload).data)
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+@throttle_classes([VerifyThrottle])
+def verify_certificate_download(request, public_id):
+    """Download the PDF for an authentic issued certificate (used by printed QR scans)."""
+    try:
+        cert = Certificate.objects.get(public_id__iexact=public_id.strip())
+    except Certificate.DoesNotExist:
+        return Response({"detail": "Certificate not found."}, status=404)
+    if cert.status != Certificate.Status.ISSUED:
+        return Response({"detail": "This certificate is no longer valid."}, status=410)
+    if not cert.pdf:
+        return Response({"detail": "Certificate PDF is not available."}, status=404)
+    return FileResponse(
+        cert.pdf.open("rb"),
+        as_attachment=True,
+        filename=f"{cert.public_id}.pdf",
+    )

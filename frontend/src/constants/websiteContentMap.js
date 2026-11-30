@@ -10,7 +10,6 @@ export const WEBSITE_CONTENT_TARGETS = [
   { path: '/manage/storefront?focus=budget', label: 'Shop by budget tiles' },
   { path: '/manage/storefront?focus=footer', label: 'Footer copy & links' },
   { path: '/manage/storefront?focus=policies', label: 'Policies & logo' },
-  { path: '/manage/homepage-picks', label: 'Homepage product picks' },
   { path: '/manage/categories?focus=categories', label: 'Shop by category' },
   { path: '/manage/products?focus=products', label: 'Products & new arrivals' },
   { path: '/manage/looks?focus=looks', label: 'Get the look' },

@@ -34,7 +34,7 @@ export default function Pagination({
         </label>
         <button
           type="button"
-          className="cert-btn-outline inline-flex h-9 w-9 items-center justify-center p-0"
+          className="cert-btn-outline cert-icon-btn"
           disabled={safePage <= 1}
           onClick={() => onPageChange(1)}
           aria-label="First page"
@@ -44,7 +44,7 @@ export default function Pagination({
         </button>
         <button
           type="button"
-          className="cert-btn-outline inline-flex h-9 w-9 items-center justify-center p-0"
+          className="cert-btn-outline cert-icon-btn"
           disabled={safePage <= 1}
           onClick={() => onPageChange(safePage - 1)}
           aria-label="Previous page"
@@ -54,7 +54,7 @@ export default function Pagination({
         </button>
         <button
           type="button"
-          className="cert-btn-outline inline-flex h-9 w-9 items-center justify-center p-0"
+          className="cert-btn-outline cert-icon-btn"
           disabled={safePage >= totalPages}
           onClick={() => onPageChange(safePage + 1)}
           aria-label="Next page"
@@ -64,7 +64,7 @@ export default function Pagination({
         </button>
         <button
           type="button"
-          className="cert-btn-outline inline-flex h-9 w-9 items-center justify-center p-0"
+          className="cert-btn-outline cert-icon-btn"
           disabled={safePage >= totalPages}
           onClick={() => onPageChange(totalPages)}
           aria-label="Last page"

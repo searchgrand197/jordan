@@ -473,6 +473,15 @@
     transform: translateY(-1px);
   }
 
+  .manage-icon-btn {
+    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-btn border border-line bg-surface text-ink-soft transition-colors;
+    @apply hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+  }
+
+  .manage-icon-btn--danger {
+    @apply text-danger hover:border-danger/30 hover:bg-danger-soft hover:text-danger;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .manage-shell .manage-kpi:hover,
     .manage-shell .manage-kpi-featured:hover {

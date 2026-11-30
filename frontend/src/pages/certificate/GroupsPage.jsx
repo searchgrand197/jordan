@@ -20,6 +20,7 @@ export default function GroupsPage() {
   const [open, setOpen] = useState(false)
   const [membersOpen, setMembersOpen] = useState(null)
   const [memberIds, setMemberIds] = useState([])
+  const [memberSearch, setMemberSearch] = useState('')
   const [currentMemberIds, setCurrentMemberIds] = useState(() => new Set())
   const [saving, setSaving] = useState(false)
 
@@ -51,6 +52,7 @@ export default function GroupsPage() {
   const openMembers = async (groupId) => {
     setMembersOpen(groupId)
     setMemberIds([])
+    setMemberSearch('')
     try {
       const data = await certificateService.listMembers(groupId)
       const rows = Array.isArray(data) ? data : data.results || []
@@ -93,13 +95,14 @@ export default function GroupsPage() {
         onSearchChange={list.setSearch}
         searchPlaceholder="Search groups"
         actions={
-          <button type="button" className="cert-btn-primary" onClick={() => setOpen(true)}>
+          <button type="button" className="cert-btn-primary cert-btn-sm" onClick={() => setOpen(true)}>
+            <FaIcon icon="plus" className="h-3.5 w-3.5" />
             Create group
           </button>
         }
       />
       {list.loading ? <LoadingState /> : null}
-      {list.error ? <EmptyState title="Error" message={list.error} /> : null}
+      {list.error ? <EmptyState icon="info" title="Error" message={list.error} /> : null}
       {!list.loading && !list.error ? (
         <>
           <DataTable
@@ -112,9 +115,16 @@ export default function GroupsPage() {
               {
                 key: 'actions',
                 header: '',
+                align: 'right',
                 render: (r) => (
-                  <button type="button" className="cert-btn-outline min-h-9 px-2 text-xs" onClick={() => openMembers(r.id)}>
-                    Manage members
+                  <button
+                    type="button"
+                    className="cert-btn-outline cert-icon-btn"
+                    title="Manage members"
+                    aria-label={`Manage members for ${r.name}`}
+                    onClick={() => openMembers(r.id)}
+                  >
+                    <FaIcon icon="users" className="h-3.5 w-3.5" />
                   </button>
                 ),
               },
@@ -190,40 +200,81 @@ export default function GroupsPage() {
         size="wide"
         footer={
           <>
-            <button type="button" className="cert-btn-outline" onClick={() => setMembersOpen(null)}>
-              Close
+            <button
+              type="button"
+              className="cert-btn-outline cert-icon-btn"
+              title="Close"
+              aria-label="Close"
+              onClick={() => setMembersOpen(null)}
+            >
+              <FaIcon icon="xmark" className="h-3.5 w-3.5" />
             </button>
-            <button type="button" className="cert-btn-outline" onClick={removeMembers} disabled={!memberIds.length}>
-              Remove selected
+            <button
+              type="button"
+              className="cert-btn-outline cert-icon-btn cert-icon-btn--danger"
+              title="Remove selected"
+              aria-label="Remove selected"
+              onClick={removeMembers}
+              disabled={!memberIds.length}
+            >
+              <FaIcon icon="trash" className="h-3.5 w-3.5" />
             </button>
-            <button type="button" className="cert-btn-primary" onClick={addMembers} disabled={!memberIds.length}>
+            <button type="button" className="cert-btn-primary cert-btn-sm" onClick={addMembers} disabled={!memberIds.length}>
+              <FaIcon icon="plus" className="h-3.5 w-3.5" />
               Add selected
             </button>
           </>
         }
       >
-        <ul className="max-h-80 space-y-2 overflow-y-auto">
-          {students.map((s) => (
-            <li key={s.id}>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={memberIds.includes(String(s.id))}
-                  onChange={(e) =>
-                    setMemberIds((ids) =>
-                      e.target.checked ? [...ids, String(s.id)] : ids.filter((id) => id !== String(s.id)),
-                    )
-                  }
-                />
-                <span>
-                  {s.full_name} ({s.enrollment_number})
+        <div className="relative mb-3">
+          <FaIcon
+            icon="search"
+            className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--cert-muted)]"
+          />
+          <input
+            type="search"
+            className="cert-input cert-input--search pl-9"
+            placeholder="Filter students by name or enrollment #"
+            value={memberSearch}
+            onChange={(e) => setMemberSearch(e.target.value)}
+            aria-label="Filter students"
+          />
+        </div>
+        <ul className="max-h-72 divide-y divide-[var(--cert-line)] overflow-y-auto rounded-[0.625rem] border border-[var(--cert-line)]">
+          {students
+            .filter((s) => {
+              const q = memberSearch.trim().toLowerCase()
+              if (!q) return true
+              return (
+                s.full_name.toLowerCase().includes(q) ||
+                String(s.enrollment_number || '').toLowerCase().includes(q)
+              )
+            })
+            .map((s) => (
+              <li key={s.id} className="px-3 py-2">
+                <label className="flex items-center justify-between gap-2 text-sm">
+                  <span className="flex items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-[var(--cert-navy)]"
+                      checked={memberIds.includes(String(s.id))}
+                      onChange={(e) =>
+                        setMemberIds((ids) =>
+                          e.target.checked ? [...ids, String(s.id)] : ids.filter((id) => id !== String(s.id)),
+                        )
+                      }
+                    />
+                    <span>
+                      <span className="font-medium">{s.full_name}</span>{' '}
+                      <span className="text-xs text-[var(--cert-muted)]">({s.enrollment_number})</span>
+                    </span>
+                  </span>
                   {currentMemberIds.has(String(s.id)) ? (
-                    <span className="ml-2 text-xs text-[var(--cert-muted)]">in group</span>
+                    <span className="cert-badge cert-badge--issued">In group</span>
                   ) : null}
-                </span>
-              </label>
-            </li>
-          ))}
+                </label>
+              </li>
+            ))}
         </ul>
       </Modal>
     </div>

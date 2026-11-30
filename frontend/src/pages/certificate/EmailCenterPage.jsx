@@ -49,7 +49,7 @@ export default function EmailCenterPage() {
         actions={
           <button
             type="button"
-            className="cert-btn-primary"
+            className="cert-btn-primary cert-btn-sm"
             disabled={!selected.size}
             onClick={async () => {
               try {
@@ -64,12 +64,13 @@ export default function EmailCenterPage() {
               }
             }}
           >
+            <FaIcon icon="mail" className="h-3.5 w-3.5" />
             Resend selected ({selected.size})
           </button>
         }
       />
       {list.loading ? <LoadingState /> : null}
-      {list.error ? <EmptyState title="Error" message={list.error} /> : null}
+      {list.error ? <EmptyState icon="info" title="Error" message={list.error} /> : null}
       {!list.loading && !list.error ? (
         <>
           <DataTable
@@ -84,7 +85,7 @@ export default function EmailCenterPage() {
               })
             }}
             columns={[
-              { key: 'certificate_public_id', header: 'Certificate' },
+              { key: 'certificate_public_id', header: 'Certificate', render: (r) => <span className="font-semibold">{r.certificate_public_id}</span> },
               { key: 'student_name', header: 'Student' },
               { key: 'to_email', header: 'To' },
               { key: 'status', header: 'Status', render: (r) => <EmailStatusBadge status={r.status} /> },
@@ -98,13 +99,14 @@ export default function EmailCenterPage() {
               {
                 key: 'actions',
                 header: '',
+                align: 'right',
                 render: (r) =>
                   r.status === 'failed' ? (
                     <button
                       type="button"
-                      className="cert-btn-outline inline-flex h-9 w-9 items-center justify-center p-0"
+                      className="cert-btn-outline cert-icon-btn"
                       title="Retry"
-                      aria-label="Retry"
+                      aria-label={`Retry email for ${r.certificate_public_id}`}
                       onClick={async () => {
                         try {
                           await certificateService.retryEmail(r.id)

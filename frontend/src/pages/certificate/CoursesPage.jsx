@@ -121,27 +121,33 @@ export default function CoursesPage() {
           },
         ]}
         actions={
-          <button type="button" className="cert-btn-primary" onClick={openCreate}>
+          <button type="button" className="cert-btn-primary cert-btn-sm" onClick={openCreate}>
+            <FaIcon icon="plus" className="h-3.5 w-3.5" />
             Add course
           </button>
         }
       />
 
       {list.loading ? <LoadingState /> : null}
-      {list.error ? <EmptyState title="Error" message={list.error} /> : null}
+      {list.error ? <EmptyState icon="info" title="Error" message={list.error} /> : null}
       {!list.loading && !list.error ? (
         <>
           <DataTable
             rows={list.data.results}
             columns={[
               { key: 'title', header: 'Course', render: (r) => <span className="font-semibold">{r.title}</span> },
-              { key: 'code', header: 'Code' },
-              { key: 'category', header: 'Category' },
-              { key: 'duration_text', header: 'Duration' },
+              { key: 'code', header: 'Code', render: (r) => r.code || '—' },
+              { key: 'category', header: 'Category', render: (r) => r.category || '—' },
+              { key: 'duration_text', header: 'Duration', render: (r) => r.duration_text || '—' },
               {
                 key: 'status',
                 header: 'Status',
-                render: (r) => (r.is_published && r.is_active ? 'Published' : 'Draft/inactive'),
+                render: (r) =>
+                  r.is_published && r.is_active ? (
+                    <span className="cert-badge cert-badge--issued">Published</span>
+                  ) : (
+                    <span className="cert-badge cert-badge--draft">Draft</span>
+                  ),
               },
               {
                 key: 'counts',
@@ -151,9 +157,16 @@ export default function CoursesPage() {
               {
                 key: 'actions',
                 header: '',
+                align: 'right',
                 render: (r) => (
-                  <button type="button" className="cert-btn-outline min-h-9 px-2 text-xs" onClick={() => openEdit(r)}>
-                    Edit
+                  <button
+                    type="button"
+                    className="cert-btn-outline cert-icon-btn"
+                    title="Edit"
+                    aria-label={`Edit ${r.title}`}
+                    onClick={() => openEdit(r)}
+                  >
+                    <FaIcon icon="pen" className="h-3.5 w-3.5" />
                   </button>
                 ),
               },

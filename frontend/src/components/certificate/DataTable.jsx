@@ -8,9 +8,10 @@ export default function DataTable({ columns, rows, rowKey = 'id', empty, selecte
         <thead>
           <tr className="border-b border-[var(--cert-line)] bg-[var(--cert-gold-soft)]/40 text-xs tracking-wide text-[var(--cert-muted)] uppercase">
             {selectedIds ? (
-              <th className="px-3 py-3">
+              <th className="w-10 px-3 py-3">
                 <input
                   type="checkbox"
+                  className="h-4 w-4 accent-[var(--cert-navy)]"
                   checked={allSelected}
                   onChange={onToggleAll}
                   aria-label="Select all rows"
@@ -18,7 +19,12 @@ export default function DataTable({ columns, rows, rowKey = 'id', empty, selecte
               </th>
             ) : null}
             {columns.map((col) => (
-              <th key={col.key} className="px-3 py-3 font-semibold whitespace-nowrap">
+              <th
+                key={col.key}
+                className={`px-3.5 py-3 font-semibold whitespace-nowrap ${
+                  col.align === 'right' ? 'text-right' : ''
+                }`}
+              >
                 {col.header}
               </th>
             ))}
@@ -27,7 +33,7 @@ export default function DataTable({ columns, rows, rowKey = 'id', empty, selecte
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={columns.length + (selectedIds ? 1 : 0)} className="px-3 py-10 text-center text-[var(--cert-muted)]">
+              <td colSpan={columns.length + (selectedIds ? 1 : 0)} className="px-4 py-10 text-center text-[var(--cert-muted)]">
                 {empty || 'No records found.'}
               </td>
             </tr>
@@ -35,9 +41,10 @@ export default function DataTable({ columns, rows, rowKey = 'id', empty, selecte
             rows.map((row) => (
               <tr key={row[rowKey]} className="border-b border-[var(--cert-line)] last:border-0 hover:bg-[var(--cert-ivory)]/60">
                 {selectedIds ? (
-                  <td className="px-3 py-3">
+                  <td className="px-3 py-3 align-middle">
                     <input
                       type="checkbox"
+                      className="h-4 w-4 accent-[var(--cert-navy)]"
                       checked={selectedIds.has(row[rowKey])}
                       onChange={() => onToggle(row[rowKey])}
                       aria-label={`Select row ${row[rowKey]}`}
@@ -45,7 +52,12 @@ export default function DataTable({ columns, rows, rowKey = 'id', empty, selecte
                   </td>
                 ) : null}
                 {columns.map((col) => (
-                  <td key={col.key} className="px-3 py-3 align-middle">
+                  <td
+                    key={col.key}
+                    className={`px-3.5 py-3 align-middle ${
+                      col.align === 'right' ? 'text-right whitespace-nowrap' : ''
+                    }`}
+                  >
                     {col.render ? col.render(row) : row[col.key]}
                   </td>
                 ))}

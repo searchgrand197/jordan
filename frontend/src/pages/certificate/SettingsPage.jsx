@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 
+import DynamicFieldsManager from '../../components/certificate/DynamicFieldsManager'
 import LoadingState from '../../components/certificate/LoadingState'
+import FaIcon from '../../components/manage/FaIcon'
 import { useToast } from '../../hooks/useToast'
 import { certificateService } from '../../services/certificateService'
 
@@ -118,26 +120,36 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <form className="cert-card space-y-4 p-5" onSubmit={saveSettings}>
-        <h2 className="font-[family-name:var(--font-cert-display)] text-xl font-semibold text-[var(--cert-navy)]">
+      <form className="cert-card space-y-4 p-5 sm:p-6" onSubmit={saveSettings}>
+        <h2 className="flex items-center gap-2 font-[family-name:var(--font-cert-display)] text-xl font-semibold text-[var(--cert-navy)]">
+          <FaIcon icon="settings" className="h-4 w-4 text-[var(--cert-gold)]" />
           Institute settings
         </h2>
-        {[
-          ['institute_name', 'Institute name'],
-          ['authorized_signatory', 'Authorized signatory'],
-          ['certificate_id_prefix', 'Certificate ID prefix'],
-          ['verification_base_url', 'Verification base URL (optional)'],
-          ['default_email_subject', 'Default email subject'],
-        ].map(([key, label]) => (
-          <label key={key} className="block text-sm font-medium">
-            {label}
-            <input
-              className="cert-input mt-1"
-              value={form[key]}
-              onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
-            />
-          </label>
-        ))}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {[
+            ['institute_name', 'Institute name'],
+            ['authorized_signatory', 'Authorized signatory'],
+            ['certificate_id_prefix', 'Certificate ID prefix'],
+            ['verification_base_url', 'Verification base URL (optional)'],
+          ].map(([key, label]) => (
+            <label key={key} className="block text-sm font-medium">
+              {label}
+              <input
+                className="cert-input mt-1"
+                value={form[key]}
+                onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
+              />
+            </label>
+          ))}
+        </div>
+        <label className="block text-sm font-medium">
+          Default email subject
+          <input
+            className="cert-input mt-1"
+            value={form.default_email_subject}
+            onChange={(e) => setForm((f) => ({ ...f, default_email_subject: e.target.value }))}
+          />
+        </label>
         <label className="block text-sm font-medium">
           Institute address
           <textarea
@@ -149,7 +161,7 @@ export default function SettingsPage() {
         <label className="block text-sm font-medium">
           Default email body
           <textarea
-            className="cert-input mt-1 min-h-40"
+            className="cert-input mt-1 min-h-36"
             value={form.default_email_body}
             onChange={(e) => setForm((f) => ({ ...f, default_email_body: e.target.value }))}
           />
@@ -161,19 +173,27 @@ export default function SettingsPage() {
             ['signature', 'Signature', signatureFile, setSignatureFile, form.signature_image_url],
             ['stamp', 'Stamp', stampFile, setStampFile, form.stamp_image_url],
           ].map(([key, label, file, setFile, preview]) => (
-            <label key={key} className="block text-sm font-medium">
-              {label}
-              <input
-                className="cert-input mt-1"
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={(e) => setFile(e.target.files?.[0] || null)}
-              />
-              {preview ? (
-                <img src={preview} alt="" className="mt-2 h-16 w-auto rounded border border-[var(--cert-line)] object-contain" />
-              ) : null}
-              {file ? <p className="mt-1 text-xs text-[var(--cert-muted)]">{file.name}</p> : null}
-            </label>
+            <div key={key} className="flex flex-col gap-2 rounded-[0.75rem] border border-[var(--cert-line)] bg-[var(--cert-ivory)]/50 p-3">
+              <span className="text-xs font-semibold tracking-wide text-[var(--cert-muted)] uppercase">{label}</span>
+              <div className="flex h-20 items-center justify-center rounded-[0.5rem] border border-dashed border-[var(--cert-line)] bg-white p-2">
+                {preview ? (
+                  <img src={preview} alt={label} className="max-h-16 w-auto object-contain" />
+                ) : (
+                  <FaIcon icon="image" className="h-5 w-5 text-[var(--cert-muted)]/50" />
+                )}
+              </div>
+              <label className="cert-btn-outline cert-btn-sm cursor-pointer">
+                <FaIcon icon="upload" className="h-3.5 w-3.5" />
+                <span>{preview ? 'Replace' : 'Upload'}</span>
+                <input
+                  className="sr-only"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => setFile(e.target.files?.[0] || null)}
+                />
+              </label>
+              {file ? <p className="truncate text-xs text-[var(--cert-muted)]">{file.name}</p> : null}
+            </div>
           ))}
         </div>
 
@@ -181,19 +201,26 @@ export default function SettingsPage() {
           SMTP uses the existing backend EMAIL_* environment variables.
         </p>
         <button type="submit" className="cert-btn-primary" disabled={saving}>
+          <FaIcon icon="check" className="h-3.5 w-3.5" />
           {saving ? 'Saving…' : 'Save settings'}
         </button>
       </form>
 
-      <section className="cert-card space-y-4 p-5">
-        <h2 className="font-[family-name:var(--font-cert-display)] text-xl font-semibold text-[var(--cert-navy)]">
+      <DynamicFieldsManager />
+
+      <section className="cert-card space-y-4 p-5 sm:p-6">
+        <h2 className="flex items-center gap-2 font-[family-name:var(--font-cert-display)] text-xl font-semibold text-[var(--cert-navy)]">
+          <FaIcon icon="mail" className="h-4 w-4 text-[var(--cert-gold)]" />
           Email templates
         </h2>
         {emailTemplates.length > 0 ? (
           <ul className="divide-y divide-[var(--cert-line)] text-sm">
             {emailTemplates.map((tpl) => (
-              <li key={tpl.id || tpl.name} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="font-medium">{tpl.name || 'Untitled'}</span>
+              <li key={tpl.id || tpl.name} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <span className="flex items-center gap-2 font-medium">
+                  {tpl.name || 'Untitled'}
+                  {tpl.is_default ? <span className="cert-badge cert-badge--reissued">Default</span> : null}
+                </span>
                 <span className="text-[var(--cert-muted)]">{tpl.subject}</span>
               </li>
             ))}
@@ -232,12 +259,14 @@ export default function SettingsPage() {
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
+              className="h-4 w-4 accent-[var(--cert-navy)]"
               checked={templateForm.is_default}
               onChange={(e) => setTemplateForm((f) => ({ ...f, is_default: e.target.checked }))}
             />
             Set as default template
           </label>
           <button type="submit" className="cert-btn-primary" disabled={savingTemplate}>
+            <FaIcon icon="check" className="h-3.5 w-3.5" />
             {savingTemplate ? 'Saving…' : 'Save email template'}
           </button>
         </form>
