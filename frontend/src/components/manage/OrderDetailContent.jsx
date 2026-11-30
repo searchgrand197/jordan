@@ -129,15 +129,14 @@ export default function OrderDetailContent({ number, onCustomerOpen }) {
           onClick={copyNumber}
           className="inline-flex min-h-10 items-center gap-2 rounded-control border border-line bg-canvas px-3 text-sm font-medium hover:bg-subtle"
         >
-          <FaIcon icon="copy" className="h-3.5 w-3.5 text-ink-soft" />
+          <FaIcon icon="tag" className="h-3.5 w-3.5" />
           Copy number
         </button>
         {phone ? (
           <a
             href={`tel:${digitsOnly(phone)}`}
-            className="inline-flex min-h-10 items-center gap-2 rounded-control border border-line bg-canvas px-3 text-sm font-medium hover:bg-subtle"
+            className="inline-flex min-h-10 items-center rounded-control border border-line bg-canvas px-3 text-sm font-medium hover:bg-subtle"
           >
-            <FaIcon icon="phone" className="h-3.5 w-3.5 text-ink-soft" />
             Call customer
           </a>
         ) : null}
@@ -146,28 +145,23 @@ export default function OrderDetailContent({ number, onCustomerOpen }) {
             href={wa}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-10 items-center gap-2 rounded-control border border-line bg-canvas px-3 text-sm font-medium hover:bg-subtle"
+            className="inline-flex min-h-10 items-center rounded-control border border-line bg-canvas px-3 text-sm font-medium hover:bg-subtle"
           >
-            <FaIcon icon="mail" className="h-3.5 w-3.5 text-ink-soft" />
             WhatsApp
           </a>
         ) : null}
         <button
           type="button"
           onClick={() => setPackagingOpen(true)}
-          className="inline-flex min-h-10 items-center gap-2 rounded-control bg-ink px-3 text-sm font-semibold text-white hover:bg-ink-soft"
+          className="min-h-10 rounded-control bg-ink px-3 text-sm font-semibold text-white hover:bg-ink-soft"
         >
-          <FaIcon icon="templates" className="h-3.5 w-3.5" />
           Packaging documents
         </button>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-card border border-line bg-subtle/40 p-4">
-          <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <FaIcon icon="truck" className="h-3.5 w-3.5 text-berry" />
-            Ship to
-          </h3>
+          <h3 className="text-sm font-semibold">Ship to</h3>
           <p className="mt-2 text-sm">
             {address.full_name}
             <br />
@@ -194,10 +188,7 @@ export default function OrderDetailContent({ number, onCustomerOpen }) {
         </div>
 
         <div className="rounded-card border border-line bg-subtle/40 p-4">
-          <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <FaIcon icon="rupee" className="h-3.5 w-3.5 text-berry" />
-            Totals
-          </h3>
+          <h3 className="text-sm font-semibold">Totals</h3>
           <dl className="mt-2 space-y-1 text-sm">
             <div className="flex justify-between">
               <dt>Subtotal</dt>
@@ -247,10 +238,7 @@ export default function OrderDetailContent({ number, onCustomerOpen }) {
       </div>
 
       <form onSubmit={saveShipment} className="rounded-card border border-line bg-subtle/40 p-4 space-y-3">
-        <h3 className="flex items-center gap-2 text-sm font-semibold">
-          <FaIcon icon="sliders" className="h-3.5 w-3.5 text-berry" />
-          Courier & tracking
-        </h3>
+        <h3 className="text-sm font-semibold">Courier & tracking</h3>
         <p className="text-xs text-muted">
           Enter tracking manually now. When your delivery API keys are ready, auto-create can plug in here.
         </p>
@@ -291,17 +279,13 @@ export default function OrderDetailContent({ number, onCustomerOpen }) {
           />
         </label>
         <Button type="submit" variant="outline" isLoading={savingShipment}>
-          <FaIcon icon="check" className="mr-1.5 h-3.5 w-3.5" />
           Save shipment
         </Button>
       </form>
 
       {order.allowed_next_statuses?.length > 0 ? (
         <div className="rounded-card border border-line bg-subtle/40 p-4">
-          <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <FaIcon icon="check" className="h-3.5 w-3.5 text-berry" />
-            Update status
-          </h3>
+          <h3 className="text-sm font-semibold">Update status</h3>
           <p className="mt-1 text-xs text-muted">Each order can only move to the next allowed status.</p>
           <label className="mt-3 block text-sm" htmlFor="status-note">
             Optional note
@@ -332,10 +316,7 @@ export default function OrderDetailContent({ number, onCustomerOpen }) {
       ) : null}
 
       <div>
-        <h3 className="flex items-center gap-2 text-sm font-semibold">
-          <FaIcon icon="clock" className="h-3.5 w-3.5 text-berry" />
-          Status history
-        </h3>
+        <h3 className="text-sm font-semibold">Status history</h3>
         <ol className="mt-2 space-y-2 border-l border-line pl-4">
           {order.status_history.map((entry, index) => (
             <li key={`${entry.created_at}-${index}`} className="text-sm">

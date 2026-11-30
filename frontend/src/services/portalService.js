@@ -191,4 +191,10 @@ export const portalService = {
     apiClient
       .post('/portal/storefront/reels/reorder/', { ordered_ids: orderedIds })
       .then((response) => response.data),
+
+  getHomepagePicks: () => list('homepage-picks/'),
+  saveHomepagePicks: (productIds) =>
+    apiClient
+      .put('/portal/homepage-picks/', { product_ids: productIds })
+      .then((response) => response.data),
 }

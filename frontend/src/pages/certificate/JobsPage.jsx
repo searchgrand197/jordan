@@ -1,9 +1,6 @@
 import { useState } from 'react'
 
-import DataTable from '../../components/certificate/DataTable'
-import EmptyState from '../../components/certificate/EmptyState'
 import LoadingState from '../../components/certificate/LoadingState'
-import FaIcon from '../../components/manage/FaIcon'
 import { useApi } from '../../hooks/useApi'
 import { useToast } from '../../hooks/useToast'
 import { certificateService } from '../../services/certificateService'
@@ -39,108 +36,56 @@ export default function JobsPage() {
     <div className="space-y-4">
       <div className="cert-card flex flex-wrap items-center justify-between gap-3 p-5">
         <div>
-          <h2 className="flex items-center gap-2 font-[family-name:var(--font-cert-display)] text-xl font-semibold text-[var(--cert-navy)]">
-            <FaIcon icon="jobs" className="h-4 w-4 text-[var(--cert-gold)]" />
+          <h2 className="font-[family-name:var(--font-cert-display)] text-xl font-semibold text-[var(--cert-navy)]">
             Certificate jobs
           </h2>
           <p className="mt-1 text-sm text-[var(--cert-muted)]">
             Generation and scheduled email jobs. Use process queue to send due certificate emails now.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="cert-btn-outline cert-icon-btn"
-            onClick={reload}
-            title="Refresh jobs"
-            aria-label="Refresh jobs"
-          >
-            <FaIcon icon="retry" className="h-3.5 w-3.5" />
-          </button>
-          <button type="button" className="cert-btn-primary cert-btn-sm" disabled={processing} onClick={processQueue}>
-            <FaIcon icon="mail" className="h-3.5 w-3.5" />
-            {processing ? 'Processing…' : 'Process email queue'}
-          </button>
-        </div>
+        <button type="button" className="cert-btn-primary" disabled={processing} onClick={processQueue}>
+          {processing ? 'Processing…' : 'Process email queue'}
+        </button>
       </div>
 
       {error ? (
-        <EmptyState
-          icon="info"
-          title="Could not load jobs"
-          message="Please try refreshing the job queue."
-          action={
-            <button type="button" className="cert-btn-outline cert-btn-sm" onClick={reload}>
-              <FaIcon icon="retry" className="h-3.5 w-3.5" />
-              Retry
-            </button>
-          }
-        />
+        <div className="cert-card p-4 text-sm text-red-700">
+          Could not load jobs.{' '}
+          <button type="button" className="btn-text text-xs" onClick={reload}>
+            Retry
+          </button>
+        </div>
       ) : null}
 
       {!error && jobs.length === 0 ? (
-        <EmptyState icon="jobs" title="No jobs yet" message="Batch generation and email jobs will appear here." />
+        <div className="cert-card p-8 text-center text-sm text-[var(--cert-muted)]">No jobs yet.</div>
       ) : null}
 
-      {!error && jobs.length > 0 ? (
-        <DataTable
-          rows={jobs}
-          columns={[
-            { key: 'id', header: 'ID', render: (job) => <span className="font-semibold">#{job.id}</span> },
-            {
-              key: 'job_type',
-              header: 'Type',
-              render: (job) => <span className="capitalize">{job.job_type || job.type || '—'}</span>,
-            },
-            {
-              key: 'status',
-              header: 'Status',
-              render: (job) => {
-                const status = String(job.status || 'pending').toLowerCase()
-                return <span className={`cert-badge cert-badge--${status}`}>{status}</span>
-              },
-            },
-            {
-              key: 'progress',
-              header: 'Progress',
-              render: (job) => (job.total ? `${job.current ?? 0} / ${job.total}` : '—'),
-            },
-            {
-              key: 'result',
-              header: 'Summary',
-              render: (job) => {
-                const created = job.result?.created?.length || 0
-                const sent = job.result?.sent?.length || 0
-                const errors = job.result?.errors || []
-                const parts = []
-                if (created) parts.push(`${created} issued`)
-                if (sent) parts.push(`${sent} emailed`)
-                if (errors.length) parts.push(`${errors.length} skipped/failed`)
-                return (
-                  <div className="max-w-xs text-xs">
-                    <span className={errors.length && !created && !sent ? 'font-medium text-[var(--cert-danger)]' : 'text-[var(--cert-navy)]'}>
-                      {parts.join(' · ') || '—'}
-                    </span>
-                    {errors[0]?.error ? (
-                      <p className="truncate text-[0.7rem] text-[var(--cert-muted)]" title={errors[0].error}>
-                        {errors[0].error}
-                      </p>
-                    ) : null}
-                  </div>
-                )
-              },
-            },
-            {
-              key: 'created_at',
-              header: 'Created',
-              render: (job) => (
-                <span className="text-[var(--cert-muted)]">
-                  {job.created_at ? formatDate(job.created_at) : '—'}
-                </span>
-              ),
-            },
-          ]}
-        />
+      {jobs.length > 0 ? (
+        <div className="cert-card overflow-x-auto">
+          <table className="min-w-full text-left text-sm">
+            <thead className="border-b border-[var(--cert-line)] text-xs uppercase tracking-wide text-[var(--cert-muted)]">
+              <tr>
+                <th className="px-4 py-3 font-semibold">ID</th>
+                <th className="px-4 py-3 font-semibold">Type</th>
+                <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-4 py-3 font-semibold">Created</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--cert-line)]">
+              {jobs.map((job) => (
+                <tr key={job.id}>
+                  <td className="px-4 py-3 font-medium">{job.id}</td>
+                  <td className="px-4 py-3 capitalize">{job.job_type || job.type || '—'}</td>
+                  <td className="px-4 py-3 capitalize">{job.status || '—'}</td>
+                  <td className="px-4 py-3 text-[var(--cert-muted)]">
+                    {job.created_at ? formatDate(job.created_at) : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
     </div>
   )

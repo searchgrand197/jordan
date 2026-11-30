@@ -23,7 +23,8 @@ export default function ConfirmationModal({
           </button>
           <button
             type="button"
-            className={danger ? 'cert-btn-danger' : 'cert-btn-primary'}
+            className="cert-btn-primary"
+            style={danger ? { background: 'var(--cert-danger)' } : undefined}
             onClick={onConfirm}
             disabled={busy}
           >

@@ -27,7 +27,7 @@ const NAV_GROUPS = [
       { to: '/manage/categories', label: 'Categories', title: 'Categories', icon: 'categories' },
       { to: '/manage/looks', label: 'Looks', title: 'Looks', icon: 'looks' },
       { to: '/manage/courses', label: 'Courses', title: 'Courses', icon: 'courses' },
-      { to: '/certificate/dashboard', label: 'Certificates', title: 'Certificates', icon: 'award' },
+      { to: '/certificate/dashboard', label: 'Certificates', title: 'Certificates', icon: 'courses' },
     ],
   },
   {
@@ -35,6 +35,7 @@ const NAV_GROUPS = [
     label: 'Content',
     items: [
       { to: '/manage/storefront', label: 'Storefront', title: 'Storefront', icon: 'storefront' },
+      { to: '/manage/homepage-picks', label: 'Home picks', title: 'Home picks', icon: 'products' },
       { to: '/manage/reviews', label: 'Reviews', badgeKey: 'pending_reviews', title: 'Reviews', icon: 'reviews' },
       { to: '/manage/newsletter', label: 'Newsletter', title: 'Newsletter', icon: 'mail' },
     ],

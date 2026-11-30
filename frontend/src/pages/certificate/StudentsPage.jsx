@@ -138,17 +138,15 @@ export default function StudentsPage() {
           <>
             <button
               type="button"
-              className="cert-btn-outline cert-btn-sm"
+              className="cert-btn-outline"
               onClick={syncFromShop}
               disabled={syncBusy}
               title="Import customers who enrolled in shop courses"
             >
-              <FaIcon icon="rotate" className="h-3.5 w-3.5" />
-              {syncBusy ? 'Syncing…' : 'Sync shop'}
+              {syncBusy ? 'Syncing…' : 'Sync from shop courses'}
             </button>
-            <label className="cert-btn-outline cert-btn-sm cursor-pointer">
-              <FaIcon icon="upload" className="h-3.5 w-3.5" />
-              {importBusy ? 'Reading…' : 'Import'}
+            <label className="cert-btn-outline cursor-pointer">
+              {importBusy ? 'Reading…' : 'Import CSV / Excel'}
               <input
                 type="file"
                 accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -157,20 +155,18 @@ export default function StudentsPage() {
                 disabled={importBusy}
               />
             </label>
-            <button type="button" className="cert-btn-outline cert-btn-sm" onClick={onExport}>
-              <FaIcon icon="download" className="h-3.5 w-3.5" />
-              Export
+            <button type="button" className="cert-btn-outline" onClick={onExport}>
+              Export CSV
             </button>
             <button
               type="button"
-              className="cert-btn-primary cert-btn-sm"
+              className="cert-btn-primary"
               onClick={() => {
                 setEditingId(null)
                 setForm(emptyForm)
                 setOpen(true)
               }}
             >
-              <FaIcon icon="plus" className="h-3.5 w-3.5" />
               Add student
             </button>
           </>
@@ -178,7 +174,7 @@ export default function StudentsPage() {
       />
 
       {list.loading ? <LoadingState /> : null}
-      {list.error ? <EmptyState icon="info" title="Error" message={list.error} /> : null}
+      {list.error ? <EmptyState title="Error" message={list.error} /> : null}
       {!list.loading && !list.error ? (
         <>
           <DataTable
@@ -187,28 +183,16 @@ export default function StudentsPage() {
               { key: 'enrollment_number', header: 'Enrollment #' },
               { key: 'full_name', header: 'Name', render: (r) => <span className="font-semibold">{r.full_name}</span> },
               { key: 'email', header: 'Email' },
-              { key: 'phone', header: 'Phone', render: (r) => r.phone || '—' },
-              {
-                key: 'is_active',
-                header: 'Status',
-                render: (r) =>
-                  r.is_active ? (
-                    <span className="cert-badge cert-badge--issued">Active</span>
-                  ) : (
-                    <span className="cert-badge cert-badge--draft">Inactive</span>
-                  ),
-              },
+              { key: 'phone', header: 'Phone' },
+              { key: 'is_active', header: 'Active', render: (r) => (r.is_active ? 'Yes' : 'No') },
               {
                 key: 'actions',
                 header: '',
-                align: 'right',
                 render: (r) => (
-                  <div className="inline-flex items-center justify-end gap-1.5">
+                  <div className="flex gap-2">
                     <button
                       type="button"
-                      className="cert-btn-outline cert-icon-btn"
-                      title="Edit"
-                      aria-label={`Edit ${r.full_name}`}
+                      className="cert-btn-outline min-h-9 px-2 text-xs"
                       onClick={() => {
                         setEditingId(r.id)
                         setForm({
@@ -222,16 +206,10 @@ export default function StudentsPage() {
                         setOpen(true)
                       }}
                     >
-                      <FaIcon icon="pen" className="h-3.5 w-3.5" />
+                      Edit
                     </button>
-                    <button
-                      type="button"
-                      className="cert-btn-outline cert-icon-btn cert-icon-btn--danger"
-                      title="Delete"
-                      aria-label={`Delete ${r.full_name}`}
-                      onClick={() => setDeleteId(r.id)}
-                    >
-                      <FaIcon icon="trash" className="h-3.5 w-3.5" />
+                    <button type="button" className="cert-btn-outline min-h-9 px-2 text-xs" onClick={() => setDeleteId(r.id)}>
+                      Delete
                     </button>
                   </div>
                 ),

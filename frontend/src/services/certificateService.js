@@ -100,19 +100,7 @@ export const certificateService = {
   generate: (data) => post('issued/generate/', data),
   downloadPdf: (id) =>
     apiClient.get(`${root}/issued/${id}/download/`, { responseType: 'blob' }).then((r) => r.data),
-  printPdf: (id) =>
-    apiClient
-      .get(`${root}/issued/${id}/download/`, {
-        params: { fit_a4: 1, inline: 1 },
-        responseType: 'blob',
-      })
-      .then((r) => r.data),
-  printBundle: (data) =>
-    apiClient.post(`${root}/issued/print-bundle/`, data, { responseType: 'blob' }).then((r) => r.data),
-  publicDownloadUrl: (publicId) =>
-    `/api${root}/verify/${encodeURIComponent(publicId)}/download/`,
   revoke: (id, reason) => post(`issued/${id}/revoke/`, { reason }),
-  deleteIssued: (id) => destroy(`issued/${id}/`),
   reissue: (id, data = {}) => post(`issued/${id}/reissue/`, data),
   audit: (id) => get(`issued/${id}/audit/`),
   emailCertificate: (id, data) => post(`issued/${id}/email/`, data),
@@ -122,13 +110,6 @@ export const certificateService = {
   retryEmail: (id) => post(`email-logs/${id}/retry/`, {}),
   listEmailTemplates: () => list('email-templates/'),
   saveEmailTemplate: (data) => post('email-templates/', data),
-
-  listFields: () => list('fields/'),
-  fieldSources: () => get('fields/sources/'),
-  createField: (data) => post('fields/', data),
-  updateField: (id, data) => patch(`fields/${id}/`, data),
-  deleteField: (id) => destroy(`fields/${id}/`),
-  restoreDefaultFields: () => post('fields/restore-defaults/', {}),
 
   getJob: (id) => get(`jobs/${id}/`),
   listJobs: (params) => list('jobs/', params),

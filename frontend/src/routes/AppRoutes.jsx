@@ -45,6 +45,7 @@ const ManageNewsletterPage = lazy(() => import('../pages/manage/NewsletterPage')
 const MyCoursesPage = lazy(() => import('../pages/account/MyCoursesPage'))
 const ManageCategoriesPage = lazy(() => import('../pages/manage/CategoriesPage'))
 const ManageStorefrontPage = lazy(() => import('../pages/manage/StorefrontPage'))
+const ManageHomepagePicksPage = lazy(() => import('../pages/manage/HomepagePicksPage'))
 const ManageSettingsPage = lazy(() => import('../pages/manage/SettingsPage'))
 
 const CertificateLayout = lazy(() => import('../layouts/CertificateLayout'))
@@ -77,6 +78,7 @@ export default function AppRoutes() {
           <Route path="products/:id" element={<ManageProductDetailPage />} />
           <Route path="categories" element={<ManageCategoriesPage />} />
           <Route path="storefront" element={<ManageStorefrontPage />} />
+          <Route path="homepage-picks" element={<ManageHomepagePicksPage />} />
           <Route path="reviews" element={<ManageReviewsPage />} />
           <Route path="coupons" element={<ManageCouponsPage />} />
           <Route path="customers" element={<ManageCustomersPage />} />

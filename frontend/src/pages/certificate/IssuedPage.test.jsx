@@ -1,5 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { screen } from '@testing-library/react'
 
 import { certificateService } from '../../services/certificateService'
 import { renderWithProviders } from '../../test/renderWithProviders'
@@ -16,7 +15,7 @@ vi.mock('../../services/certificateService', () => ({
   },
 }))
 
-describe('IssuedPage cancel and delete actions', () => {
+describe('IssuedPage', () => {
   const sampleRow = {
     id: 3,
     public_id: 'JBH-2026-000005',
@@ -28,24 +27,14 @@ describe('IssuedPage cancel and delete actions', () => {
     email_status: 'sent',
   }
 
-  it('cancels (revokes) or deletes a certificate after confirmation', async () => {
+  it('lists issued certificates and links each ID to its detail page', async () => {
     certificateService.listIssued.mockResolvedValue({ results: [sampleRow], count: 1 })
-    certificateService.revoke.mockResolvedValue({ ...sampleRow, status: 'revoked' })
-    certificateService.deleteIssued.mockResolvedValue({})
 
     renderWithProviders(<IssuedPage />)
-    expect(await screen.findByText('JBH-2026-000005')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel JBH-2026-000005' }))
-    await userEvent.click(await screen.findByRole('button', { name: /^cancel certificate$/i }))
-    await waitFor(() => {
-      expect(certificateService.revoke).toHaveBeenCalledWith(3, 'Cancelled by administrator')
-    })
-
-    await userEvent.click(screen.getByRole('button', { name: 'Delete JBH-2026-000005' }))
-    await userEvent.click(await screen.findByRole('button', { name: /^delete$/i }))
-    await waitFor(() => {
-      expect(certificateService.deleteIssued).toHaveBeenCalledWith(3)
-    })
+    const link = await screen.findByRole('link', { name: 'JBH-2026-000005' })
+    expect(link).toHaveAttribute('href', '/certificate/issued/3')
+    expect(screen.getByText('Naveen')).toBeInTheDocument()
+    expect(screen.getByText('Hair Styling Studio')).toBeInTheDocument()
   })
 })

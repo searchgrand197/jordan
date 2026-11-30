@@ -7,7 +7,6 @@ from .models import (
     CertificateAuditLog,
     CertificateEmailLog,
     CertificateEnrollment,
-    CertificateField,
     CertificateJob,
     CertificateStudent,
     CertificateTemplate,
@@ -390,7 +389,6 @@ class PublicVerifySerializer(serializers.Serializer):
     duration = serializers.CharField(allow_blank=True, required=False)
     replaces = serializers.CharField(allow_blank=True, required=False)
     superseded_by = serializers.CharField(allow_blank=True, required=False)
-    download_url = serializers.CharField(allow_blank=True, required=False)
     message = serializers.CharField()
 
 
@@ -412,29 +410,3 @@ class TemplateAssetSerializer(serializers.ModelSerializer):
         # Relative media path for layout_json image src (stable for PDF render).
         name = getattr(obj.file, "name", "") or ""
         return name
-
-
-class CertificateFieldSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = CertificateField
-        fields = [
-            "id",
-            "key",
-            "label",
-            "source",
-            "default_value",
-            "sort_order",
-            "is_active",
-            "created_at",
-            "updated_at",
-        ]
-        read_only_fields = ["id", "created_at", "updated_at"]
-
-    def to_internal_value(self, data):
-        import re
-
-        if isinstance(data, dict) and "key" in data and data["key"] is not None:
-            data = dict(data)
-            normalized = re.sub(r"[\s-]+", "_", str(data["key"]).strip().lower())
-            data["key"] = re.sub(r"[^a-z0-9_]", "", normalized)
-        return super().to_internal_value(data)

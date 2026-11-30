@@ -6,46 +6,20 @@ import FaIcon from '../components/manage/FaIcon'
 import { useAuth } from '../hooks/useAuth'
 import '../styles/certificate.css'
 
-const NAV_GROUPS = [
-  {
-    id: 'overview',
-    label: 'Overview',
-    items: [
-      { to: '/certificate/dashboard', label: 'Dashboard', icon: 'home', end: true },
-    ],
-  },
-  {
-    id: 'academy',
-    label: 'Academy',
-    items: [
-      { to: '/certificate/courses', label: 'Courses', icon: 'courses' },
-      { to: '/certificate/students', label: 'Students', icon: 'customers' },
-      { to: '/certificate/groups', label: 'Groups', icon: 'groups' },
-    ],
-  },
-  {
-    id: 'studio',
-    label: 'Studio',
-    items: [
-      { to: '/certificate/templates', label: 'Templates', icon: 'templates' },
-      { to: '/certificate/generator', label: 'Generator', icon: 'generator' },
-      { to: '/certificate/issued', label: 'Issued', icon: 'award' },
-      { to: '/certificate/verify', label: 'Authenticity', icon: 'shield' },
-    ],
-  },
-  {
-    id: 'operations',
-    label: 'Operations',
-    items: [
-      { to: '/certificate/email-center', label: 'Email center', icon: 'mail' },
-      { to: '/certificate/jobs', label: 'Jobs', icon: 'jobs' },
-      { to: '/certificate/reports', label: 'Reports', icon: 'chart' },
-      { to: '/certificate/settings', label: 'Settings', icon: 'settings' },
-    ],
-  },
+const NAV = [
+  { to: '/certificate/dashboard', label: 'Dashboard', icon: 'home', end: true },
+  { to: '/certificate/courses', label: 'Courses', icon: 'courses' },
+  { to: '/certificate/students', label: 'Students', icon: 'customers' },
+  { to: '/certificate/groups', label: 'Groups', icon: 'groups' },
+  { to: '/certificate/templates', label: 'Templates', icon: 'pen' },
+  { to: '/certificate/generator', label: 'Generator', icon: 'generator' },
+  { to: '/certificate/issued', label: 'Issued', icon: 'award' },
+  { to: '/certificate/verify', label: 'Authenticity', icon: 'check' },
+  { to: '/certificate/email-center', label: 'Email center', icon: 'mail' },
+  { to: '/certificate/jobs', label: 'Jobs', icon: 'generator' },
+  { to: '/certificate/reports', label: 'Reports', icon: 'chart' },
+  { to: '/certificate/settings', label: 'Settings', icon: 'settings' },
 ]
-
-const NAV = NAV_GROUPS.flatMap((group) => group.items)
 
 const SIDEBAR_KEY = 'jbh-cert-sidebar-collapsed'
 
@@ -95,14 +69,6 @@ export default function CertificateLayout() {
 
   const title = pageTitle(location.pathname)
 
-  useEffect(() => {
-    if (publicVerify) return undefined
-    document.title = `${title} · Certificate Studio · Jordan Beauty Hub`
-    return () => {
-      document.title = 'Jordan Beauty Hub'
-    }
-  }, [title, publicVerify])
-
   // QR / public serial checks stay on the same URL without the staff chrome.
   if (publicVerify) {
     return (
@@ -114,13 +80,6 @@ export default function CertificateLayout() {
 
   return (
     <div className="cert-shell flex">
-      <a
-        href="#cert-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-[0.625rem] focus:bg-[var(--cert-navy)] focus:px-3 focus:py-2 focus:text-sm focus:text-white"
-      >
-        Skip to content
-      </a>
-
       {mobileOpen ? (
         <button
           type="button"
@@ -142,29 +101,22 @@ export default function CertificateLayout() {
         >
           {collapsed ? (
             <span
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[0.625rem] bg-white/10 text-[var(--cert-gold)]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-btn bg-white/10 text-[var(--cert-gold)]"
               title="Certificates"
             >
               <FaIcon icon="award" className="h-4 w-4" />
             </span>
           ) : (
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.625rem] bg-white/10 text-[var(--cert-gold)]">
-                <FaIcon icon="award" className="h-4 w-4" />
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-[0.62rem] font-semibold tracking-[0.18em] text-[var(--cert-gold)] uppercase">
-                  Jordan Beauty Hub
-                </p>
-                <p className="truncate font-[family-name:var(--font-cert-display)] text-lg leading-tight font-semibold">
-                  Certificates
-                </p>
-              </div>
+            <div className="min-w-0">
+              <p className="truncate text-[0.65rem] font-semibold tracking-[0.18em] text-[var(--cert-gold)] uppercase">
+                Jordan Beauty Hub
+              </p>
+              <p className="truncate font-[family-name:var(--font-cert-display)] text-lg font-semibold">Certificates</p>
             </div>
           )}
           <button
             type="button"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.625rem] text-white/80 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cert-gold)]"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-btn text-white/80 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cert-gold)]"
             onClick={() => setCollapsed((v) => !v)}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -174,44 +126,28 @@ export default function CertificateLayout() {
           </button>
         </div>
 
-        <nav className="flex-1 space-y-3 overflow-y-auto p-2.5" aria-label="Certificate navigation">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.id}>
-              {!collapsed ? (
-                <p className="px-3 pb-1 text-[0.6rem] font-semibold tracking-[0.18em] text-white/40 uppercase">
-                  {group.label}
-                </p>
-              ) : null}
-              <div className="space-y-0.5">
-                {group.items.map((item) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.end}
-                    title={item.label}
-                    aria-label={item.label}
-                    className={({ isActive }) =>
-                      `cert-nav-link text-sm ${isActive ? 'is-active font-semibold' : ''} ${
-                        collapsed ? 'justify-center px-0' : ''
-                      }`
-                    }
-                  >
-                    <FaIcon icon={item.icon} className="h-4 w-4 shrink-0" />
-                    {!collapsed ? <span className="truncate">{item.label}</span> : null}
-                  </NavLink>
-                ))}
-              </div>
-            </div>
+        <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label="Certificate navigation">
+          {NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              title={item.label}
+              aria-label={item.label}
+              className={({ isActive }) =>
+                `cert-nav-link ${isActive ? 'is-active' : ''} ${collapsed ? 'justify-center px-0' : ''}`
+              }
+            >
+              <FaIcon icon={item.icon} className="h-4 w-4 shrink-0" />
+              {!collapsed ? <span className="truncate">{item.label}</span> : null}
+            </NavLink>
           ))}
         </nav>
 
-        <div className="space-y-1 border-t border-white/10 p-2.5">
-          {!collapsed && user?.email ? (
-            <p className="truncate px-3 py-1 text-xs text-white/45">{user.email}</p>
-          ) : null}
+        <div className="border-t border-white/10 p-3">
           <button
             type="button"
-            className={`cert-nav-link w-full text-sm ${collapsed ? 'justify-center px-0' : ''}`}
+            className={`cert-nav-link w-full ${collapsed ? 'justify-center px-0' : ''}`}
             onClick={() => navigate('/manage')}
             title="Owner portal"
             aria-label="Owner portal"
@@ -227,12 +163,12 @@ export default function CertificateLayout() {
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
-              className="cert-btn-outline cert-icon-btn lg:hidden"
+              className="cert-btn-outline lg:hidden"
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
-              title="Open menu"
             >
               <FaIcon icon="bars" className="h-4 w-4" />
+              <span>Menu</span>
             </button>
             <div className="min-w-0">
               <p className="text-[0.65rem] font-semibold tracking-[0.16em] text-[var(--cert-gold)] uppercase">
@@ -243,25 +179,23 @@ export default function CertificateLayout() {
               </h1>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2 text-sm">
-            <span className="hidden text-xs text-[var(--cert-muted)] md:inline">{user?.email}</span>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="hidden text-[var(--cert-muted)] sm:inline">{user?.email}</span>
             <button
               type="button"
-              className="cert-btn-outline cert-btn-sm"
+              className="cert-btn-outline"
               onClick={async () => {
                 await logout()
                 navigate('/login')
               }}
-              aria-label="Sign out"
-              title="Sign out"
             >
-              <FaIcon icon="logout" className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Sign out</span>
+              <FaIcon icon="logout" className="h-4 w-4" />
+              <span>Sign out</span>
             </button>
           </div>
         </header>
 
-        <main id="cert-main" className="cert-main__body px-4 py-5 sm:px-6 lg:px-8">
+        <main className="cert-main__body px-4 py-5 sm:px-6 lg:px-8">
           <Suspense fallback={<PageLoader />}>
             <Outlet context={{ inPortal: true }} />
           </Suspense>

@@ -1,6 +1,6 @@
-/* Certificate Management System — tokens on :root so portaled modals also resolve them */
+/* Certificate Management System — scoped under .cert-shell */
 
-:root {
+.cert-shell {
   --cert-ivory: #f7f3ec;
   --cert-navy: #1a2744;
   --cert-navy-mid: #243556;
@@ -11,7 +11,6 @@
   --cert-line: #e6e0d6;
   --cert-surface: #ffffff;
   --cert-danger: #b42318;
-  --cert-danger-hover: #911c13;
   --cert-success: #1f7a4d;
   --cert-sidebar: 16.875rem;
   --cert-sidebar-collapsed: 5rem;
@@ -20,10 +19,6 @@
   --font-cert-display: 'Cormorant Garamond', 'Bricolage Grotesque', Georgia, serif;
   --font-cert-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
   --font-cert-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-}
-
-@layer components {
-.cert-shell {
 
   height: 100dvh;
   max-height: 100dvh;
@@ -94,10 +89,8 @@
 }
 
 .cert-btn-primary,
-.cert-btn-danger,
 .cert-btn-outline,
 .cert-shell .cert-btn-primary,
-.cert-shell .cert-btn-danger,
 .cert-shell .cert-btn-outline {
   box-sizing: border-box;
   display: inline-flex;
@@ -134,25 +127,6 @@
   cursor: not-allowed;
 }
 
-.cert-btn-danger,
-.cert-shell .cert-btn-danger {
-  border: 1px solid var(--cert-danger, #b42318);
-  background: var(--cert-danger, #b42318);
-  color: #fff;
-}
-
-.cert-btn-danger:hover,
-.cert-shell .cert-btn-danger:hover {
-  background: var(--cert-danger-hover, #911c13);
-  border-color: var(--cert-danger-hover, #911c13);
-}
-
-.cert-btn-danger:disabled,
-.cert-shell .cert-btn-danger:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
 .cert-btn-outline,
 .cert-shell .cert-btn-outline {
   border: 1px solid var(--cert-line, #e5e0d8);
@@ -168,41 +142,10 @@
 }
 
 .cert-btn-primary:active:not(:disabled),
-.cert-btn-danger:active:not(:disabled),
 .cert-btn-outline:active:not(:disabled),
 .cert-shell .cert-btn-primary:active:not(:disabled),
-.cert-shell .cert-btn-danger:active:not(:disabled),
 .cert-shell .cert-btn-outline:active:not(:disabled) {
   transform: scale(0.98);
-}
-
-.cert-btn-sm,
-.cert-shell .cert-btn-sm {
-  height: 2.25rem;
-  min-height: 2.25rem;
-  padding: 0 0.75rem;
-  font-size: 0.8125rem;
-}
-
-.cert-icon-btn,
-.cert-shell .cert-icon-btn {
-  width: 2.25rem;
-  height: 2.25rem;
-  min-height: 2.25rem;
-  padding: 0;
-  flex-shrink: 0;
-}
-
-.cert-icon-btn--danger,
-.cert-shell .cert-icon-btn--danger {
-  color: var(--cert-danger);
-}
-
-.cert-icon-btn--danger:hover:not(:disabled),
-.cert-shell .cert-icon-btn--danger:hover:not(:disabled) {
-  background: #fdecea;
-  border-color: var(--cert-danger);
-  color: var(--cert-danger);
 }
 
 /* Standalone so portaled modals (outside .cert-shell) still get styled fields. */
@@ -219,10 +162,6 @@
   font-size: 0.875rem;
   color: var(--cert-ink, #1a1a1a);
   line-height: 1.4;
-}
-
-.cert-input.cert-input--search {
-  padding-left: 2.35rem;
 }
 
 .cert-input[type='datetime-local'],
@@ -304,14 +243,9 @@ textarea.cert-input {
 }
 .cert-shell .cert-badge--pending,
 .cert-shell .cert-badge--sending,
-.cert-shell .cert-badge--running,
 .cert-shell .cert-badge--none {
   background: #f3f4f6;
   color: #4b5563;
-}
-.cert-shell .cert-badge--completed {
-  background: #e7f5ee;
-  color: var(--cert-success);
 }
 
 @media (max-width: 1023px) {
@@ -324,13 +258,5 @@ textarea.cert-input {
   }
   .cert-shell .cert-sidebar.is-open {
     transform: translateX(0);
-  }
-}
-}
-
-@media print {
-  @page {
-    size: A4;
-    margin: 0;
   }
 }
