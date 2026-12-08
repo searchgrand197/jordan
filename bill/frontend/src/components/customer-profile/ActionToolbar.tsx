@@ -2,14 +2,13 @@ import { Button, CircularProgress, Stack } from "@mui/material";
 import AddShoppingCartIcon from "@mui/icons-material/AddShoppingCart";
 import PaymentsIcon from "@mui/icons-material/Payments";
 import AssignmentReturnIcon from "@mui/icons-material/AssignmentReturn";
-import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 
 interface Props {
   onNewSale: () => void;
   onReceivePayment: () => void;
   onAddReturn: () => void;
-  onWhatsApp: () => void;
+  onWhatsApp?: () => void;
   onExportPdf: () => void;
   pdfLoading?: boolean;
 }
@@ -18,7 +17,6 @@ export default function ActionToolbar({
   onNewSale,
   onReceivePayment,
   onAddReturn,
-  onWhatsApp,
   onExportPdf,
   pdfLoading,
 }: Props) {
@@ -42,9 +40,6 @@ export default function ActionToolbar({
         onClick={onAddReturn}
       >
         Add Return
-      </Button>
-      <Button variant="outlined" className="cp-toolbar__btn" startIcon={<WhatsAppIcon />} onClick={onWhatsApp}>
-        WhatsApp Reminder
       </Button>
       <Button
         variant="outlined"

@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Box, Button, CircularProgress, Grid, Stack, Typography } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DownloadIcon from "@mui/icons-material/Download";
-import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import toast from "react-hot-toast";
 import { portalApi } from "@/api/portal";
 import { PageShell, PageHeader, StatCard, LoadingState } from "@/components/ui";
@@ -114,88 +113,6 @@ export default function CustomerPartyProfile() {
     }
   };
 
-  const sendReminder = async () => {
-    if (!customerId) return;
-    const loadToast = toast.loading("Sending reminder...");
-    try {
-      const { data: r } = await portalApi.sendReminder(customerId);
-      if (r && r.whatsapp) {
-        const wa = r.whatsapp;
-        if (wa.sent_via) {
-          toast.success(`Ledger PDF sent automatically to +${wa.phone} via ${wa.sent_via.toUpperCase()}!`, { id: loadToast, icon: "💬" });
-        } else if (wa.whatsapp_url) {
-          toast.success("Opening WhatsApp link...", { id: loadToast });
-          const win = window.open(wa.whatsapp_url, "_blank");
-          if (!win || win.closed || typeof win.closed === "undefined") {
-            toast(
-              (t) => (
-                <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                  <Typography variant="body2" fontWeight={600}>
-                    WhatsApp link is ready. Popup was blocked.
-                  </Typography>
-                  <Stack direction="row" spacing={1}>
-                    <Button
-                      variant="contained"
-                      size="small"
-                      component="a"
-                      href={wa.whatsapp_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => toast.dismiss(t.id)}
-                      sx={{ textTransform: "none" }}
-                    >
-                      Open WhatsApp
-                    </Button>
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      onClick={() => toast.dismiss(t.id)}
-                      sx={{ textTransform: "none" }}
-                    >
-                      Dismiss
-                    </Button>
-                  </Stack>
-                </Box>
-              ),
-              { duration: 15000, icon: "💬" }
-            );
-          } else {
-            toast(
-              (t) => (
-                <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-                  <Typography variant="body2" fontWeight={600}>
-                    WhatsApp page opened for +${wa.phone}!
-                  </Typography>
-                  <Button
-                    variant="text"
-                    size="small"
-                    component="a"
-                    href={wa.whatsapp_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => toast.dismiss(t.id)}
-                    sx={{ textTransform: "none", p: 0, justifyContent: "flex-start" }}
-                  >
-                    Click here if it didn't open
-                  </Button>
-                </Box>
-              ),
-              { duration: 6000, icon: "💬" }
-            );
-          }
-        } else if (wa.status === "skipped") {
-          toast(`WhatsApp skipped: ${wa.reason}`, { id: loadToast, icon: "ℹ️" });
-        } else if (wa.status === "error") {
-          toast.error(`WhatsApp Error: ${wa.detail}`, { id: loadToast });
-        }
-      } else {
-        toast.success("Reminder generated", { id: loadToast });
-      }
-    } catch {
-      toast.error("Could not open WhatsApp reminder", { id: loadToast });
-    }
-  };
-
   if (isLoading) {
     return (
       <PageShell>
@@ -261,23 +178,6 @@ export default function CustomerPartyProfile() {
           sx={{ fontWeight: 700 }}
         >
           {pdfLoading ? "Downloading..." : "Ledger PDF"}
-        </Button>
-        <Button
-          variant="outlined"
-          color="success"
-          startIcon={<WhatsAppIcon />}
-          onClick={sendReminder}
-          sx={{
-            fontWeight: 700,
-            borderColor: "var(--color-success)",
-            color: "var(--color-success)",
-            "&:hover": {
-              borderColor: "var(--color-success-dark)",
-              backgroundColor: "rgba(34, 197, 94, 0.04)",
-            },
-          }}
-        >
-          WhatsApp Reminder
         </Button>
       </Stack>
 

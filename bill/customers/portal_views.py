@@ -358,13 +358,6 @@ class CustomerPortalSimpleBillCreateView(CustomerPortalMixin, APIView):
             bill.refresh_from_db()
 
         res_data = BillSerializer(bill).data
-        if bill_customer and bill_customer.phone and bill_customer.phone.strip() and bill_customer.phone != "0000000000":
-            from core.whatsapp import send_bill_pdf_to_whatsapp
-            try:
-                wa_result = send_bill_pdf_to_whatsapp(bill, request)
-                res_data["whatsapp"] = wa_result
-            except Exception as wa_exc:
-                res_data["whatsapp"] = {"status": "error", "detail": str(wa_exc)}
         return Response(res_data, status=201)
 
 

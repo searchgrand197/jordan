@@ -145,7 +145,8 @@ OWNER_USERNAME = config("OWNER_USERNAME", default="owner")
 OWNER_PASSWORD = config("OWNER_PASSWORD", default="Wholesale@2026")
 OWNER_EMAIL = config("OWNER_EMAIL", default="owner@wholesale.local")
 
-# WhatsApp Settings — internal Node service used only for ledger PDF delivery
+# WhatsApp Settings — disabled for Jordan Fashion Hub ledger.
+WHATSAPP_ENABLED = config("WHATSAPP_ENABLED", default=False, cast=bool)
 WHATSAPP_INTERNAL_HOST = config("WHATSAPP_INTERNAL_HOST", default="127.0.0.1")
 WHATSAPP_INTERNAL_PORT = config("WHATSAPP_INTERNAL_PORT", default=8787, cast=int)
 WHATSAPP_INTERNAL_BASE_URL = config("WHATSAPP_INTERNAL_BASE_URL", default="").strip()

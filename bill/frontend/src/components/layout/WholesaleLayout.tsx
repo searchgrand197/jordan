@@ -23,7 +23,6 @@ import HistoryIcon from "@mui/icons-material/History";
 import SettingsIcon from "@mui/icons-material/Settings";
 import HomeIcon from "@mui/icons-material/Home";
 import LogoutIcon from "@mui/icons-material/Logout";
-import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import AssignmentReturnIcon from "@mui/icons-material/AssignmentReturn";
 import { useAuthStore } from "@/store/authStore";
 import { useSettingsStore } from "@/store/settingsStore";
@@ -38,7 +37,6 @@ const navItems = [
   { path: "/wholesale/return-history", label: "Return History", icon: <HistoryIcon />, match: (p: string) => p.startsWith("/wholesale/return-history") },
   { path: "/wholesale/parties", label: "Parties", icon: <GroupsIcon />, match: (p: string) => p.startsWith("/wholesale/parties") || p.startsWith("/wholesale/customers") },
   { path: "/wholesale/inventory", label: "Products", icon: <Inventory2Icon />, match: (p: string) => p.startsWith("/wholesale/inventory") || p.startsWith("/wholesale/products") },
-  { path: "/wholesale/whatsapp", label: "WhatsApp", icon: <WhatsAppIcon />, match: (p: string) => p.startsWith("/wholesale/whatsapp") },
   { path: "/wholesale/settings", label: "Settings", icon: <SettingsIcon />, match: (p: string) => p.startsWith("/wholesale/settings") },
 ];
 

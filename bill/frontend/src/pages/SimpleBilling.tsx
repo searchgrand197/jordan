@@ -39,7 +39,6 @@ import BillingDateTimeFields, {
 } from "@/components/billing/BillingDateTimeFields";
 import BillingPaymentDialog from "@/components/billing/BillingPaymentDialog";
 import { toBillPayloadItem, formatApiError } from "@/utils/billPayload";
-import { useWhatsAppSendGuard } from "@/components/billing/WhatsAppDisconnectedDialog";
 import { formatCurrency } from "@/utils/format";
 import { sumLineAmounts, billTotal, roundMoney, lineAmountWithDisc } from "@/utils/money";
 import type { BillLine, BillLineField } from "@/types";
@@ -105,8 +104,6 @@ export default function SimpleBilling() {
   const productRef = useRef<HTMLInputElement>(null);
   const lineTableRef = useRef<BillingLineTableHandle>(null);
   const portalProductCache = useRef<Map<number, PortalProductRow>>(new Map());
-  const { runWithWhatsAppCheck, whatsappDialog } = useWhatsAppSendGuard(true, "/wholesale/whatsapp");
-
   const [searchParams, setSearchParams] = useSearchParams();
   const editId = Number(searchParams.get("edit")) || null;
   const [editingBillId, setEditingBillId] = useState<number | null>(null);
@@ -537,9 +534,7 @@ export default function SimpleBilling() {
       toast.error("Add products first");
       return;
     }
-    void runWithWhatsAppCheck(() => {
-      void doSaveBill(paidAmount, paymentMode, withPrint);
-    });
+    void doSaveBill(paidAmount, paymentMode, withPrint);
   };
 
   const doSaveBill = async (paidVal: number, modeVal: string, withPrint = false) => {
@@ -567,77 +562,6 @@ export default function SimpleBilling() {
       const savedMode = data.payment_mode || modeVal;
       const actionText = editingBillId ? "updated" : "saved";
       toast.success(`Bill ${data.bill_number} ${actionText} — ${savedMode.toUpperCase()}`);
-
-      // WhatsApp Delivery Trigger
-      if (data && data.whatsapp) {
-        const wa = data.whatsapp;
-        if (wa.sent_via) {
-          toast.success(`WhatsApp PDF sent automatically to +${wa.phone} via ${wa.sent_via.toUpperCase()}!`, { icon: "💬" });
-        } else if (wa.whatsapp_url) {
-          const win = window.open(wa.whatsapp_url, "_blank");
-          if (!win || win.closed || typeof win.closed === "undefined") {
-            toast(
-              (t) => (
-                <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                  <Typography variant="body2" fontWeight={600}>
-                    WhatsApp link is ready. Popup was blocked.
-                  </Typography>
-                  <Stack direction="row" spacing={1}>
-                    <Button
-                      variant="contained"
-                      size="small"
-                      component="a"
-                      href={wa.whatsapp_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => toast.dismiss(t.id)}
-                      sx={{ textTransform: "none" }}
-                    >
-                      Open WhatsApp
-                    </Button>
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      onClick={() => toast.dismiss(t.id)}
-                      sx={{ textTransform: "none" }}
-                    >
-                      Dismiss
-                    </Button>
-                  </Stack>
-                </Box>
-              ),
-              { duration: 15000, icon: "💬" }
-            );
-          } else {
-            toast(
-              (t) => (
-                <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-                  <Typography variant="body2" fontWeight={600}>
-                    WhatsApp page opened for +{wa.phone}!
-                  </Typography>
-                  <Button
-                    variant="text"
-                    size="small"
-                    component="a"
-                    href={wa.whatsapp_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => toast.dismiss(t.id)}
-                    sx={{ textTransform: "none", p: 0, justifyContent: "flex-start" }}
-                  >
-                    Click here if it didn't open
-                  </Button>
-                </Box>
-              ),
-              { duration: 6000, icon: "💬" }
-            );
-          }
-        } else if (wa.status === "skipped") {
-          toast(`WhatsApp skipped: ${wa.reason}`, { icon: "ℹ️" });
-        } else if (wa.status === "error") {
-          toast.error(`WhatsApp Error: ${wa.detail}`);
-        }
-      }
 
       clearAll({ silent: true });
       if (editingBillId) {
@@ -1247,7 +1171,6 @@ export default function SimpleBilling() {
             setPrintPreviewData(null);
           }}
         />
-        {whatsappDialog}
       </Box>
     );
   }
@@ -1474,7 +1397,6 @@ export default function SimpleBilling() {
         saving={saving}
         saveOnConfirm={false}
       />
-      {whatsappDialog}
     </Box>
   );
 }

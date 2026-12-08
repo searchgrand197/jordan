@@ -15,7 +15,6 @@ import StockManagement from "@/pages/StockManagement";
 import CustomerProfile from "@/pages/CustomerProfile";
 import Settings from "@/pages/Settings";
 import SimpleBilling from "@/pages/SimpleBilling";
-import WhatsAppConnect from "@/pages/WhatsAppConnect";
 import QuickSaleHistory from "@/pages/QuickSaleHistory";
 import QuickSaleReturns from "@/pages/QuickSaleReturns";
 import SimpleReturn from "@/pages/SimpleReturn";
@@ -137,7 +136,7 @@ export default function App() {
           <Route path="inventory" element={<Inventory />} />
           <Route path="stock" element={<StockManagement />} />
           <Route path="settings" element={<Settings />} />
-          <Route path="whatsapp" element={<WhatsAppConnect />} />
+          <Route path="whatsapp" element={<Navigate to="/wholesale/settings" replace />} />
 
           {/* Legacy redirects */}
           <Route path="billing" element={<Navigate to="/wholesale/sale" replace />} />

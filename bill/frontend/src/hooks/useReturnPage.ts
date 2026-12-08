@@ -316,13 +316,8 @@ export function useReturnPage({
       return { res, withPrint };
     },
     onSuccess: ({ res, withPrint }) => {
-      const data = res.data as { return_number: string; id: number; whatsapp?: { status?: string; sent_via?: string; reason?: string; detail?: string } };
+      const data = res.data as { return_number: string; id: number };
       toast.success(`Return ${data.return_number} created`);
-      if (data.whatsapp?.status === "success" || data.whatsapp?.sent_via) {
-        toast.success("Return receipt queued for WhatsApp");
-      } else if (data.whatsapp?.status === "skipped") {
-        toast(`WhatsApp skipped: ${data.whatsapp.reason || "No phone"}`, { icon: "ℹ️" });
-      }
       if (withPrint) {
         const opened = openReturnPrintWindow(data.id, { portal });
         if (!opened) toast.error("Allow pop-ups to print return receipt");

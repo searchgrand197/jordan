@@ -148,85 +148,6 @@ export default function CustomerProfile() {
     }
   };
 
-  const sendReminder = async () => {
-    try {
-      const { data: r } = await paymentsApi.reminder(customerId);
-      if (r && r.whatsapp) {
-        const wa = r.whatsapp;
-        if (wa.sent_via) {
-          toast.success(`Ledger PDF sent automatically to +${wa.phone} via ${wa.sent_via.toUpperCase()}!`, { icon: "💬" });
-        } else if (wa.whatsapp_url) {
-          const win = window.open(wa.whatsapp_url, "_blank");
-          if (!win || win.closed || typeof win.closed === "undefined") {
-            toast(
-              (t) => (
-                <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                  <Typography variant="body2" fontWeight={600}>
-                    WhatsApp link is ready. Popup was blocked.
-                  </Typography>
-                  <Stack direction="row" spacing={1}>
-                    <Button
-                      variant="contained"
-                      size="small"
-                      component="a"
-                      href={wa.whatsapp_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => toast.dismiss(t.id)}
-                      sx={{ textTransform: "none" }}
-                    >
-                      Open WhatsApp
-                    </Button>
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      onClick={() => toast.dismiss(t.id)}
-                      sx={{ textTransform: "none" }}
-                    >
-                      Dismiss
-                    </Button>
-                  </Stack>
-                </Box>
-              ),
-              { duration: 15000, icon: "💬" }
-            );
-          } else {
-            toast(
-              (t) => (
-                <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-                  <Typography variant="body2" fontWeight={600}>
-                    WhatsApp page opened for +${wa.phone}!
-                  </Typography>
-                  <Button
-                    variant="text"
-                    size="small"
-                    component="a"
-                    href={wa.whatsapp_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => toast.dismiss(t.id)}
-                    sx={{ textTransform: "none", p: 0, justifyContent: "flex-start" }}
-                  >
-                    Click here if it didn't open
-                  </Button>
-                </Box>
-              ),
-              { duration: 6000, icon: "💬" }
-            );
-          }
-        } else if (wa.status === "skipped") {
-          toast(`WhatsApp skipped: ${wa.reason}`, { icon: "ℹ️" });
-        } else if (wa.status === "error") {
-          toast.error(`WhatsApp Error: ${wa.detail}`);
-        }
-      } else {
-        toast.success("Reminder generated");
-      }
-    } catch {
-      toast.error("Could not open WhatsApp reminder");
-    }
-  };
-
   useEffect(() => {
     if (window.location.hash === "#receive-payment") {
       paymentRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -273,7 +194,6 @@ export default function CustomerProfile() {
         onNewSale={handleNewSale}
         onReceivePayment={scrollToPayment}
         onAddReturn={() => navigate(wholesaleReturnUrl(undefined, customerId))}
-        onWhatsApp={() => void sendReminder()}
         onExportPdf={() => void exportPdf()}
         pdfLoading={pdfLoading}
       />

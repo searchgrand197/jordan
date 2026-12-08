@@ -69,6 +69,7 @@ ensure_env_line() {
 
 ensure_env_line USE_SQLITE true
 ensure_env_line WHATSAPP_AUTO_START False
+ensure_env_line WHATSAPP_ENABLED False
 ensure_env_line OWNER_USERNAME owner
 ensure_env_line OWNER_PASSWORD 'Wholesale@2026'
 ensure_env_line OWNER_EMAIL owner@jordan.local

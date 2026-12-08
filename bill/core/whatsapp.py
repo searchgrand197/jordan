@@ -1,5 +1,6 @@
 import logging
 from decimal import Decimal
+from django.conf import settings
 from django.utils import timezone
 from django.db import models
 
@@ -10,6 +11,16 @@ from business.models import BusinessSettings
 from ledger.services import get_customer_balance, render_ledger_pdf
 
 logger = logging.getLogger(__name__)
+
+
+def _whatsapp_disabled(extra: dict | None = None) -> dict:
+    payload = {
+        "status": "skipped",
+        "reason": "WhatsApp messaging is disabled for this ledger",
+    }
+    if extra:
+        payload.update(extra)
+    return payload
 
 
 def _print_date_for_caption(dt) -> str:
@@ -58,6 +69,8 @@ def _send_pdf_document(phone_normalized: str, media_path: str, filename: str, ca
 
 def send_bill_pdf_to_whatsapp(bill: Bill, request=None) -> dict:
     """Generate the bill PDF, queue it for WhatsApp, then drop the temp file after delivery."""
+    if not getattr(settings, "WHATSAPP_ENABLED", False):
+        return _whatsapp_disabled({"bill_number": getattr(bill, "bill_number", "")})
     customer = bill.customer
     if not customer or not customer.phone:
         return {
@@ -175,6 +188,8 @@ def send_bill_pdf_to_whatsapp(bill: Bill, request=None) -> dict:
 
 def send_ledger_pdf_to_whatsapp(customer, request=None) -> dict:
     """Generate the ledger PDF, queue it for WhatsApp, then drop the temp file after delivery."""
+    if not getattr(settings, "WHATSAPP_ENABLED", False):
+        return _whatsapp_disabled({"customer": getattr(customer, "shop_name", "")})
     if not customer or not customer.phone:
         return {
             "status": "skipped",
@@ -235,6 +250,11 @@ def send_ledger_pdf_to_whatsapp(customer, request=None) -> dict:
 
 
 def send_return_pdf_to_whatsapp(sales_return, request=None) -> dict:
+    if not getattr(settings, "WHATSAPP_ENABLED", False):
+        return _whatsapp_disabled(
+            {"return_number": getattr(sales_return, "return_number", "")}
+        )
+
     """Generate return PDF and queue WhatsApp delivery to the customer."""
     customer = sales_return.customer
     if not customer or not customer.phone:
