@@ -257,9 +257,118 @@ if [[ -d "${BILL_DIR}" ]]; then
   chmod 775 "${BILL_DIR}" 2>/dev/null || true
 fi
 
+# Ensure billing systemd unit + nginx /bill/ routes exist (update used to skip these).
+if [[ -f "${BILL_DIR}/manage.py" ]]; then
+  BILL_SOCKET_PATH="/run/${BILL_SERVICE_NAME}/${BILL_SERVICE_NAME}.sock"
+  BILL_VENV_DIR="${BILL_DIR}/.venv"
+  BILL_ENV_FILE="${BILL_DIR}/.env"
+  BILL_WORKERS="${BILL_WORKERS:-2}"
+  if [[ ! -f "/etc/systemd/system/${BILL_SERVICE_NAME}.service" ]]; then
+    echo "==> Creating ${BILL_SERVICE_NAME} systemd unit"
+    cat > "/etc/systemd/system/${BILL_SERVICE_NAME}.service" <<EOF
+[Unit]
+Description=Gunicorn for ${SERVICE_NAME} billing (${DOMAIN}/bill)
+After=network.target
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=${BILL_DIR}
+EnvironmentFile=${BILL_ENV_FILE}
+RuntimeDirectory=${BILL_SERVICE_NAME}
+RuntimeDirectoryMode=0755
+ExecStart=${BILL_VENV_DIR}/bin/gunicorn \\
+  --workers ${BILL_WORKERS} \\
+  --bind unix:${BILL_SOCKET_PATH} \\
+  --access-logfile ${BILL_DIR}/logs/gunicorn-access.log \\
+  --error-logfile ${BILL_DIR}/logs/gunicorn-error.log \\
+  --timeout 120 \\
+  config.wsgi:application
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+    systemctl daemon-reload
+    systemctl enable "${BILL_SERVICE_NAME}"
+  fi
+
+  NGINX_SITE="/etc/nginx/sites-available/${SERVICE_NAME}"
+  if [[ -f "${NGINX_SITE}" ]] && ! grep -q 'location /bill/' "${NGINX_SITE}"; then
+    echo "==> Adding /bill/ routes to Nginx"
+    python3 - <<PY
+from pathlib import Path
+path = Path("${NGINX_SITE}")
+text = path.read_text()
+upstream = """
+upstream ${SERVICE_NAME}_bill_app {
+    server unix:${BILL_SOCKET_PATH} fail_timeout=0;
+}
+"""
+bill_locations = """
+    location = /bill {
+        return 301 /bill/;
+    }
+
+    location /bill/media/ {
+        alias ${BILL_DIR}/media/;
+        expires 7d;
+        add_header Cache-Control "public";
+    }
+
+    location /bill/static/ {
+        alias ${BILL_DIR}/staticfiles/;
+        expires 7d;
+        add_header Cache-Control "public";
+    }
+
+    location /bill/ {
+        rewrite ^/bill/?(.*)$ /$1 break;
+        proxy_pass http://${SERVICE_NAME}_bill_app;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 120s;
+    }
+
+"""
+if "${SERVICE_NAME}_bill_app" not in text:
+    # Insert upstream after the shop upstream block if possible
+    marker = "upstream ${SERVICE_NAME}_app"
+    idx = text.find(marker)
+    if idx >= 0:
+        end = text.find("}", idx)
+        end = text.find("\n", end) + 1
+        text = text[:end] + upstream + text[end:]
+    else:
+        text = upstream + text
+if "location /bill/" not in text:
+    # Prefer inserting before first location /api/ or location /
+    for marker in ("    location /api/", "    location / {"):
+        if marker in text:
+            text = text.replace(marker, bill_locations + marker, 1)
+            break
+    else:
+        text = text.replace("server {", "server {" + bill_locations, 1)
+path.write_text(text)
+print("Nginx /bill/ locations installed")
+PY
+  fi
+
+  if [[ ! -f "${BILL_DIR}/frontend/dist/index.html" ]]; then
+    echo "ERROR: ${BILL_DIR}/frontend/dist/index.html missing — billing UI was not built"
+    exit 1
+  fi
+fi
+
 echo "==> Restart jordan + billing + nginx"
+systemctl daemon-reload
 systemctl restart "${SERVICE_NAME}"
 if systemctl cat "${BILL_SERVICE_NAME}" >/dev/null 2>&1; then
+  systemctl enable "${BILL_SERVICE_NAME}" >/dev/null 2>&1 || true
   systemctl restart "${BILL_SERVICE_NAME}"
 fi
 nginx -t
