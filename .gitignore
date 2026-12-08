@@ -45,4 +45,11 @@ Thumbs.db
 *.sqlite3.*.bak
 backend/media/
 backend/staticfiles/
+bill/media/
+bill/staticfiles/
+bill/logs/
+bill/frontend/dist/
+bill/message-sender/.baileys_auth/
+bill/message-sender/.wwebjs_auth/
+bill/message-sender/.wwebjs_cache/
 *.pid

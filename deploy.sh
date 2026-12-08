@@ -80,8 +80,18 @@ SOCKET_PATH="/run/${APP_NAME}/${APP_NAME}.sock"
 SERVICE_NAME="${APP_NAME}"
 NGINX_SITE="/etc/nginx/sites-available/${APP_NAME}"
 
+BILL_DIR="${APP_DIR}/bill"
+BILL_FRONTEND_DIR="${BILL_DIR}/frontend"
+BILL_FRONTEND_DIST="${BILL_FRONTEND_DIR}/dist"
+BILL_VENV_DIR="${BILL_DIR}/.venv"
+BILL_ENV_FILE="${BILL_DIR}/.env"
+BILL_SERVICE_NAME="${APP_NAME}-bill"
+BILL_SOCKET_PATH="/run/${BILL_SERVICE_NAME}/${BILL_SERVICE_NAME}.sock"
+BILL_WORKERS="${BILL_WORKERS:-2}"
+
 echo "==> App directory: ${APP_DIR}"
 echo "==> Backend:       ${BACKEND_DIR}"
+echo "==> Billing app:   ${BILL_DIR}  (/bill/)"
 
 # /root is mode 700 by default — Nginx/www-data needs traverse
 if [[ "${APP_DIR}" == /root/* ]]; then
@@ -225,6 +235,82 @@ PY
   fi
 fi
 
+# ---------------------------------------------------------------------------
+# Jordan Fashion Hub billing (Smart Ledger) at /bill/
+# ---------------------------------------------------------------------------
+if [[ -f "${BILL_DIR}/manage.py" ]]; then
+  echo "==> Deploying billing app (Jordan Fashion Hub) at /bill/"
+  python3 -m venv "${BILL_VENV_DIR}"
+  # shellcheck disable=SC1091
+  source "${BILL_VENV_DIR}/bin/activate"
+  pip install --upgrade pip wheel
+  pip install -r "${BILL_DIR}/requirements.txt"
+  pip install gunicorn
+
+  if [[ ! -f "${BILL_ENV_FILE}" ]]; then
+    BILL_SECRET="$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')"
+    cat > "${BILL_ENV_FILE}" <<EOF
+SECRET_KEY=${BILL_SECRET}
+DEBUG=False
+USE_SQLITE=true
+ALLOWED_HOSTS=${DOMAIN},www.${DOMAIN},127.0.0.1,localhost
+CORS_ALLOWED_ORIGINS=https://${DOMAIN},https://www.${DOMAIN}
+OWNER_USERNAME=owner
+OWNER_PASSWORD=Wholesale@2026
+OWNER_EMAIL=owner@jordan.local
+WHATSAPP_AUTO_START=False
+EOF
+    echo "==> Wrote ${BILL_ENV_FILE}"
+  else
+    echo "==> Using existing ${BILL_ENV_FILE}"
+  fi
+
+  mkdir -p "${BILL_DIR}/media" "${BILL_DIR}/staticfiles" "${BILL_DIR}/logs"
+
+  echo "==> Building billing frontend (base /bill/)"
+  cd "${BILL_FRONTEND_DIR}"
+  rm -rf node_modules
+  if ! npm ci; then
+    rm -rf node_modules package-lock.json
+    npm install
+  fi
+  VITE_BASE=/bill/ VITE_API_URL=/bill/api npm run build
+  if [[ ! -f "${BILL_FRONTEND_DIST}/index.html" ]]; then
+    echo "Billing frontend build failed — missing ${BILL_FRONTEND_DIST}/index.html"
+    exit 1
+  fi
+
+  echo "==> Billing migrate + collectstatic + seed"
+  cd "${BILL_DIR}"
+  set -a
+  # shellcheck disable=SC1090
+  source "${BILL_ENV_FILE}"
+  set +a
+  python manage.py migrate --noinput
+  python manage.py collectstatic --noinput
+  if [[ "${SEED_DATA}" == "1" ]]; then
+    ORG_COUNT="$(python - <<'PY'
+import os, django
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+django.setup()
+from accounts.models import Organization
+print(Organization.objects.count())
+PY
+)"
+    if [[ "${ORG_COUNT}" == "0" ]]; then
+      python manage.py seed_data || echo "WARN: bill seed_data failed (continuing)"
+    else
+      echo "==> Billing DB already has ${ORG_COUNT} organization(s) — skip seed"
+    fi
+  fi
+
+  # Re-activate shop venv for any later shop commands
+  # shellcheck disable=SC1091
+  source "${VENV_DIR}/bin/activate"
+else
+  echo "==> No bill/ app found — skipping /bill/ deploy"
+fi
+
 echo "==> Fixing ownership for ${APP_USER}"
 # Keep .git owned by root so future git pull/update.sh works as root.
 chown -R root:root "${APP_DIR}/.git" 2>/dev/null || true
@@ -247,8 +333,17 @@ chown "${APP_USER}:${APP_USER}" "${BACKEND_DIR}/db.sqlite3" 2>/dev/null || true
 chmod 711 /root 2>/dev/null || true
 chmod -R a+rX "${FRONTEND_DIST}" 2>/dev/null || true
 chmod a+x "${APP_DIR}" "${FRONTEND_DIR}" "${FRONTEND_DIST}" 2>/dev/null || true
+if [[ -d "${BILL_DIR}" ]]; then
+  chmod 640 "${BILL_ENV_FILE}" 2>/dev/null || true
+  chown root:"${APP_USER}" "${BILL_ENV_FILE}" 2>/dev/null || true
+  chmod 775 "${BILL_DIR}"
+  chmod 664 "${BILL_DIR}/db.sqlite3" 2>/dev/null || true
+  chown "${APP_USER}:${APP_USER}" "${BILL_DIR}/db.sqlite3" 2>/dev/null || true
+  chmod -R a+rX "${BILL_FRONTEND_DIST}" 2>/dev/null || true
+  chmod a+x "${BILL_DIR}" "${BILL_FRONTEND_DIR}" "${BILL_FRONTEND_DIST}" 2>/dev/null || true
+fi
 
-echo "==> Writing Gunicorn systemd unit"
+echo "==> Writing Gunicorn systemd unit (shop)"
 cat > "/etc/systemd/system/${SERVICE_NAME}.service" <<EOF
 [Unit]
 Description=Gunicorn for ${APP_NAME} (${DOMAIN})
@@ -275,10 +370,43 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 
+if [[ -f "${BILL_DIR}/manage.py" ]]; then
+  echo "==> Writing Gunicorn systemd unit (billing /bill/)"
+  cat > "/etc/systemd/system/${BILL_SERVICE_NAME}.service" <<EOF
+[Unit]
+Description=Gunicorn for ${APP_NAME} billing (${DOMAIN}/bill)
+After=network.target
+
+[Service]
+User=${APP_USER}
+Group=${APP_USER}
+WorkingDirectory=${BILL_DIR}
+EnvironmentFile=${BILL_ENV_FILE}
+RuntimeDirectory=${BILL_SERVICE_NAME}
+RuntimeDirectoryMode=0755
+ExecStart=${BILL_VENV_DIR}/bin/gunicorn \\
+  --workers ${BILL_WORKERS} \\
+  --bind unix:${BILL_SOCKET_PATH} \\
+  --access-logfile ${BILL_DIR}/logs/gunicorn-access.log \\
+  --error-logfile ${BILL_DIR}/logs/gunicorn-error.log \\
+  --timeout 120 \\
+  config.wsgi:application
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+fi
+
 echo "==> Writing Nginx site for ${DOMAIN}"
 cat > "${NGINX_SITE}" <<EOF
 upstream ${APP_NAME}_app {
     server unix:${SOCKET_PATH} fail_timeout=0;
+}
+
+upstream ${APP_NAME}_bill_app {
+    server unix:${BILL_SOCKET_PATH} fail_timeout=0;
 }
 
 server {
@@ -293,6 +421,34 @@ server {
 
     access_log /var/log/nginx/${APP_NAME}.access.log;
     error_log  /var/log/nginx/${APP_NAME}.error.log;
+
+    # --- Jordan Fashion Hub billing at /bill/ ---
+    location = /bill {
+        return 301 /bill/;
+    }
+
+    location /bill/media/ {
+        alias ${BILL_DIR}/media/;
+        expires 7d;
+        add_header Cache-Control "public";
+    }
+
+    location /bill/static/ {
+        alias ${BILL_DIR}/staticfiles/;
+        expires 7d;
+        add_header Cache-Control "public";
+    }
+
+    location /bill/ {
+        rewrite ^/bill/?(.*)$ /\$1 break;
+        proxy_pass http://${APP_NAME}_bill_app;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 120s;
+    }
 
     location /api/store/chat/stream/ {
         proxy_pass http://${APP_NAME}_app;
@@ -355,11 +511,20 @@ echo "==> Starting services"
 systemctl daemon-reload
 systemctl enable "${SERVICE_NAME}"
 systemctl restart "${SERVICE_NAME}"
+if [[ -f "/etc/systemd/system/${BILL_SERVICE_NAME}.service" ]]; then
+  systemctl enable "${BILL_SERVICE_NAME}"
+  systemctl restart "${BILL_SERVICE_NAME}"
+fi
 sleep 2
 
 if ! systemctl is-active --quiet "${SERVICE_NAME}"; then
   echo "ERROR: ${SERVICE_NAME} failed to start"
   journalctl -u "${SERVICE_NAME}" -n 40 --no-pager || true
+  exit 1
+fi
+if [[ -f "/etc/systemd/system/${BILL_SERVICE_NAME}.service" ]] && ! systemctl is-active --quiet "${BILL_SERVICE_NAME}"; then
+  echo "ERROR: ${BILL_SERVICE_NAME} failed to start"
+  journalctl -u "${BILL_SERVICE_NAME}" -n 40 --no-pager || true
   exit 1
 fi
 
@@ -386,19 +551,27 @@ else
 fi
 
 systemctl restart "${SERVICE_NAME}"
+if [[ -f "/etc/systemd/system/${BILL_SERVICE_NAME}.service" ]]; then
+  systemctl restart "${BILL_SERVICE_NAME}"
+fi
 systemctl reload nginx
 
 echo
 echo "============================================"
 echo " Deploy complete"
-echo " URL:     https://${DOMAIN}"
+echo " Shop:    https://${DOMAIN}"
+echo " Billing: https://${DOMAIN}/bill/"
 echo " API:     /api/"
 echo " Django:  /admin/"
 echo " App:     ${APP_DIR}"
 echo " Backend: ${BACKEND_DIR}"
+echo " Bill:    ${BILL_DIR}"
 echo " Env:     ${ENV_FILE}"
+echo " Bill env:${BILL_ENV_FILE}"
 echo " Logs:    ${BACKEND_DIR}/logs/"
 echo " Status:  systemctl status ${SERVICE_NAME}"
+echo " Bill:    systemctl status ${BILL_SERVICE_NAME}"
+echo " Login:   owner / Wholesale@2026  (change in ${BILL_ENV_FILE})"
 echo "============================================"
 echo "Install path: /root/jordan/backend/manage.py"
 echo "Clone + deploy:"

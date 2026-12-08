@@ -51,7 +51,16 @@ git clean -fd \
   -e backend/staticfiles \
   -e backend/logs \
   -e frontend/node_modules \
-  -e frontend/dist
+  -e frontend/dist \
+  -e bill/.venv \
+  -e bill/.env \
+  -e bill/db.sqlite3 \
+  -e bill/media \
+  -e bill/staticfiles \
+  -e bill/logs \
+  -e bill/frontend/node_modules \
+  -e bill/frontend/dist \
+  -e bill/message-sender/.baileys_auth
 
 HEAD_SHA="$(git rev-parse --short HEAD)"
 HEAD_MSG="$(git log -1 --pretty=%s)"
@@ -142,11 +151,52 @@ fi
 ASSET_JS="$(grep -oE '/assets/[^"]+\.js' "${FRONTEND_DIR}/dist/index.html" | head -1 || true)"
 echo "==> Built asset: ${ASSET_JS}"
 
+BILL_DIR="${APP_DIR}/bill"
+BILL_SERVICE_NAME="${SERVICE_NAME}-bill"
+if [[ -f "${BILL_DIR}/manage.py" ]]; then
+  echo "==> Update billing app (/bill/)"
+  if [[ ! -d "${BILL_DIR}/.venv" ]]; then
+    python3 -m venv "${BILL_DIR}/.venv"
+  fi
+  # shellcheck disable=SC1091
+  source "${BILL_DIR}/.venv/bin/activate"
+  pip install -q --upgrade pip wheel
+  pip install -q -r "${BILL_DIR}/requirements.txt"
+  pip install -q gunicorn
+  cd "${BILL_DIR}"
+  python manage.py migrate --noinput
+  mkdir -p media staticfiles logs
+  python manage.py collectstatic --noinput
+  if [[ "${SEED_DATA}" == "1" ]]; then
+    ORG_COUNT="$(python - <<'PY'
+import os, django
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+django.setup()
+from accounts.models import Organization
+print(Organization.objects.count())
+PY
+)"
+    if [[ "${ORG_COUNT}" == "0" ]]; then
+      python manage.py seed_data || echo "WARN: bill seed_data failed (continuing)"
+    fi
+  fi
+  cd "${BILL_DIR}/frontend"
+  rm -rf dist node_modules/.vite 2>/dev/null || true
+  npm ci || npm install
+  VITE_BASE=/bill/ VITE_API_URL=/bill/api npm run build
+  # shellcheck disable=SC1091
+  source "${BACKEND_DIR}/.venv/bin/activate"
+fi
+
 # Permissions so nginx (www-data) can read dist under /root
 if [[ "${APP_DIR}" == /root/* ]]; then
   chmod 711 /root
   chmod -R a+rX "${FRONTEND_DIR}/dist" || true
   chmod a+x "${APP_DIR}" "${FRONTEND_DIR}" "${FRONTEND_DIR}/dist" 2>/dev/null || true
+  if [[ -d "${BILL_DIR}/frontend/dist" ]]; then
+    chmod -R a+rX "${BILL_DIR}/frontend/dist" || true
+    chmod a+x "${BILL_DIR}" "${BILL_DIR}/frontend" "${BILL_DIR}/frontend/dist" 2>/dev/null || true
+  fi
 fi
 
 cd "${APP_DIR}"
@@ -159,9 +209,21 @@ chown www-data:www-data "${BACKEND_DIR}/db.sqlite3" 2>/dev/null || true
 chmod 664 "${BACKEND_DIR}/db.sqlite3" 2>/dev/null || true
 # Directory must be writable for SQLite temp files; also traversable for nginx.
 chmod 775 "${BACKEND_DIR}" 2>/dev/null || true
+if [[ -d "${BILL_DIR}" ]]; then
+  chown -R www-data:www-data \
+    "${BILL_DIR}/media" \
+    "${BILL_DIR}/staticfiles" \
+    "${BILL_DIR}/logs" 2>/dev/null || true
+  chown www-data:www-data "${BILL_DIR}/db.sqlite3" 2>/dev/null || true
+  chmod 664 "${BILL_DIR}/db.sqlite3" 2>/dev/null || true
+  chmod 775 "${BILL_DIR}" 2>/dev/null || true
+fi
 
-echo "==> Restart jordan + nginx"
+echo "==> Restart jordan + billing + nginx"
 systemctl restart "${SERVICE_NAME}"
+if systemctl cat "${BILL_SERVICE_NAME}" >/dev/null 2>&1; then
+  systemctl restart "${BILL_SERVICE_NAME}"
+fi
 nginx -t
 systemctl reload nginx
 
@@ -171,14 +233,21 @@ if ! systemctl is-active --quiet "${SERVICE_NAME}"; then
   journalctl -u "${SERVICE_NAME}" -n 40 --no-pager || true
   exit 1
 fi
+if systemctl cat "${BILL_SERVICE_NAME}" >/dev/null 2>&1 && ! systemctl is-active --quiet "${BILL_SERVICE_NAME}"; then
+  echo "ERROR: ${BILL_SERVICE_NAME} failed"
+  journalctl -u "${BILL_SERVICE_NAME}" -n 40 --no-pager || true
+  exit 1
+fi
 
 echo
 echo "============================================"
 echo " Updated to ${HEAD_SHA}"
 echo " Frontend: ${ASSET_JS}"
-echo " URL: https://${DOMAIN}"
+echo " Shop: https://${DOMAIN}"
+echo " Bill: https://${DOMAIN}/bill/"
 echo " Hard refresh: Ctrl+Shift+R"
 echo "============================================"
 echo "Verify from VPS:"
 echo "  curl -s https://${DOMAIN}/ | head"
+echo "  curl -sI https://${DOMAIN}/bill/ | head"
 echo "  # JS name must match ${ASSET_JS}"
