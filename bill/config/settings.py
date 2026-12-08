@@ -70,7 +70,8 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-USE_SQLITE = config("USE_SQLITE", default=False, cast=bool)
+# VPS / Jordan deploy uses SQLite. Set USE_SQLITE=false + DATABASE_URL for Postgres.
+USE_SQLITE = config("USE_SQLITE", default=True, cast=bool)
 
 if USE_SQLITE:
     DATABASES = {
@@ -154,7 +155,7 @@ WHATSAPP_LOCAL_GATEWAY_URL = config(
     "WHATSAPP_LOCAL_GATEWAY_URL",
     default=f"{WHATSAPP_INTERNAL_BASE_URL}/api/send-pdf",
 )
-WHATSAPP_AUTO_START = config("WHATSAPP_AUTO_START", default=True, cast=bool)
+WHATSAPP_AUTO_START = config("WHATSAPP_AUTO_START", default=False, cast=bool)
 
 # Logging Strategy — create log dir before FileHandler opens the file
 LOG_DIR = BASE_DIR / "logs"

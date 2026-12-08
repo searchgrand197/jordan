@@ -165,6 +165,44 @@ if [[ -f "${BILL_DIR}/manage.py" ]]; then
   pip install -q gunicorn
   cd "${BILL_DIR}"
   mkdir -p media staticfiles logs
+  BILL_ENV_FILE="${BILL_DIR}/.env"
+  if [[ ! -f "${BILL_ENV_FILE}" ]]; then
+    BILL_SECRET="$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')"
+    cat > "${BILL_ENV_FILE}" <<EOF
+SECRET_KEY=${BILL_SECRET}
+DEBUG=False
+USE_SQLITE=true
+ALLOWED_HOSTS=${DOMAIN},www.${DOMAIN},127.0.0.1,localhost
+CORS_ALLOWED_ORIGINS=https://${DOMAIN},https://www.${DOMAIN}
+OWNER_USERNAME=owner
+OWNER_PASSWORD=Wholesale@2026
+OWNER_EMAIL=owner@jordan.local
+WHATSAPP_AUTO_START=False
+EOF
+    echo "==> Wrote ${BILL_ENV_FILE}"
+  else
+    ensure_bill_env() {
+      local key="$1"
+      local value="$2"
+      if ! grep -q "^${key}=" "${BILL_ENV_FILE}"; then
+        printf '%s=%s\n' "${key}" "${value}" >> "${BILL_ENV_FILE}"
+        echo "  added ${key} to bill/.env"
+      fi
+    }
+    # Force SQLite for this VPS layout (avoids leftover Postgres wholesale defaults).
+    if grep -q '^USE_SQLITE=' "${BILL_ENV_FILE}"; then
+      sed -i 's/^USE_SQLITE=.*/USE_SQLITE=true/' "${BILL_ENV_FILE}"
+    else
+      ensure_bill_env USE_SQLITE true
+    fi
+    ensure_bill_env WHATSAPP_AUTO_START False
+    ensure_bill_env DEBUG False
+  fi
+  set -a
+  # shellcheck disable=SC1090
+  source "${BILL_ENV_FILE}"
+  set +a
+  export USE_SQLITE=true
   python manage.py migrate --noinput
   python manage.py collectstatic --noinput
   if [[ "${SEED_DATA}" == "1" ]]; then
