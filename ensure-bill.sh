@@ -161,6 +161,25 @@ if [[ "${PRODUCT_COUNT}" == "0" ]]; then
   python manage.py seed_data || echo "WARN: seed_data failed"
 fi
 
+echo "==> Ensuring BusinessSettings row exists"
+python - <<'PY'
+import os, django
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+django.setup()
+from accounts.models import Organization
+from business.models import BusinessSettings
+org, _ = Organization.objects.get_or_create(slug="default", defaults={"name": "Jordan Fashion Hub"})
+s = BusinessSettings.load(org)
+s.business_name = s.business_name or "Jordan Fashion Hub"
+s.home_title = s.home_title or "Jordan Fashion Hub"
+s.gst_enabled = True
+if not s.default_gst_rate:
+    from decimal import Decimal
+    s.default_gst_rate = Decimal("5")
+s.save()
+print("settings_ok", s.id, s.business_name)
+PY
+
 echo "==> Frontend build (/bill/)"
 cd "${BILL_DIR}/frontend"
 npm ci || npm install
@@ -197,18 +216,47 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 
+# SQLite must be writable by gunicorn (www-data). Root migrate leaves -wal/-shm as root
+# and that makes /api/auth/me and settings return 500 after a successful login.
 chown -R "${APP_USER}:${APP_USER}" \
   "${BILL_DIR}/media" \
   "${BILL_DIR}/staticfiles" \
   "${BILL_DIR}/logs" 2>/dev/null || true
-chown "${APP_USER}:${APP_USER}" "${BILL_DIR}/db.sqlite3" 2>/dev/null || true
-chmod 664 "${BILL_DIR}/db.sqlite3" 2>/dev/null || true
+for dbf in "${BILL_DIR}/db.sqlite3" "${BILL_DIR}/db.sqlite3-wal" "${BILL_DIR}/db.sqlite3-shm"; do
+  if [[ -e "${dbf}" ]]; then
+    chown "${APP_USER}:${APP_USER}" "${dbf}"
+    chmod 664 "${dbf}"
+  fi
+done
 chmod 775 "${BILL_DIR}"
 chmod -R a+rX "${BILL_DIR}/frontend/dist"
 chmod 640 "${BILL_ENV_FILE}"
 chown root:"${APP_USER}" "${BILL_ENV_FILE}"
 chmod 711 /root 2>/dev/null || true
 chmod a+x "${APP_DIR}" "${BILL_DIR}" "${BILL_DIR}/frontend" "${BILL_DIR}/frontend/dist" 2>/dev/null || true
+# Verify the service user can read/write the ledger DB before restart.
+su -s /bin/bash "${APP_USER}" -c "cd '${BILL_DIR}' && '${BILL_VENV_DIR}/bin/python' - <<'PY'
+import os, django
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
+# Load .env for USE_SQLITE etc. when not using systemd EnvironmentFile.
+from pathlib import Path
+env_path = Path('.env')
+if env_path.exists():
+    for line in env_path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        k, v = line.split('=', 1)
+        os.environ.setdefault(k.strip(), v.strip().strip(chr(39)).strip(chr(34)))
+django.setup()
+from django.contrib.auth import get_user_model
+from business.models import BusinessSettings
+u = get_user_model().objects.filter(username='owner').first()
+assert u and u.check_password('Wholesale@2026'), 'owner password mismatch'
+s = BusinessSettings.objects.first()
+assert s is not None, 'BusinessSettings missing'
+print('service_user_db_ok', u.username, s.id)
+PY"
 
 echo "==> Rewriting Nginx site (HTTP + HTTPS) with /bill/ routes"
 # Full rewrite so Certbot HTTPS block cannot keep serving shop SPA for /bill/.

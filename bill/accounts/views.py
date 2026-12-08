@@ -30,9 +30,13 @@ class MeView(APIView):
         org = get_user_organization(user)
         setup_completed = False
         if org:
-            from business.models import BusinessSettings
+            try:
+                from business.models import BusinessSettings
 
-            setup_completed = BusinessSettings.load(org).setup_completed
+                setup_completed = BusinessSettings.load(org).setup_completed
+            except Exception:
+                # Don't block login if settings row/schema is mid-repair.
+                setup_completed = False
         return Response(
             {
                 "id": user.id,

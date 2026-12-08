@@ -31,24 +31,27 @@ class PublicHomeConfigView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        org = Organization.objects.filter(slug="default").first()
-        s = BusinessSettings.load(org) if org else BusinessSettings.objects.first()
+        defaults = {
+            "software_name": "Jordan Fashion Hub",
+            "business_name": "Jordan Fashion Hub",
+            "home_subtitle": "Billing & ledger for fashion retail",
+            "home_title": "Jordan Fashion Hub",
+        }
+        try:
+            org = Organization.objects.filter(slug="default").first()
+            s = BusinessSettings.load(org) if org else BusinessSettings.objects.first()
+        except Exception:
+            return Response(defaults)
         if not s:
-            return Response(
-                {
-                    "software_name": "Jordan Fashion Hub",
-                    "business_name": "Jordan Fashion Hub",
-                    "home_subtitle": "Billing & ledger for fashion retail",
-                }
-            )
+            return Response(defaults)
         return Response(
             {
                 "software_name": "Jordan Fashion Hub",
-                "business_name": s.business_name,
+                "business_name": s.business_name or "Jordan Fashion Hub",
                 "phone": s.phone,
                 "address": s.address,
                 "home_title": s.home_title or "Jordan Fashion Hub",
-                "home_subtitle": s.home_subtitle,
+                "home_subtitle": s.home_subtitle or defaults["home_subtitle"],
                 "wholesale_option_title": s.wholesale_option_title,
                 "wholesale_option_desc": s.wholesale_option_desc,
                 "customer_option_title": s.customer_option_title,
