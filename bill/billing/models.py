@@ -131,6 +131,7 @@ class Bill(models.Model):
         # Inclusive pricing: grand total stays the discounted inclusive amount (+ round off).
         self.total = money(after_discount + self.round_off)
         self.total_profit = money(self.total - self.total_cost)
+        self.updated_at = timezone.now()
         self.save(
             update_fields=[
                 "subtotal",

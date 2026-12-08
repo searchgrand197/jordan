@@ -7,94 +7,107 @@ from django.utils import timezone
 
 User = get_user_model()
 
-MIN_PRODUCTS = 100
+MIN_PRODUCTS = 80
 
 CATEGORIES = [
-    "Pipes & Fittings",
-    "Valves",
-    "Sanitary",
-    "Electrical",
-    "Tools",
-    "Paints",
-    "Fasteners",
-    "Plumbing",
-    "Hardware",
-    "General",
+    "Lips",
+    "Face",
+    "Eyes",
+    "Skincare",
+    "Haircare",
+    "Body Care",
+    "Nail Care",
+    "Fragrance",
+    "Tools & Accessories",
+    "Kits & Combos",
 ]
 
-PIPE_SIZES = ["1/2 inch", "3/4 inch", "1 inch", "1.5 inch", "2 inch"]
-PIPE_LENGTHS = ["1m", "3m", "6m"]
-VALVE_TYPES = ["Ball Valve", "Gate Valve", "Non-Return Valve", "Foot Valve"]
-FITTING_TYPES = ["Elbow", "Tee", "Reducer", "Coupler", "Union", "End Cap"]
-SANITARY_ITEMS = [
-    ("Wall Mixer", "Jaquar", "Pc", 850, 1200, 25),
-    ("Basin Tap", "Parryware", "Pc", 320, 480, 40),
-    ("Sink Tap", "Hindware", "Pc", 280, 420, 35),
-    ("Flush Tank", "Parryware", "Pc", 650, 950, 20),
-    ("WC Seat Cover", "Cera", "Pc", 420, 620, 30),
-    ("Shower Head", "Jaquar", "Pc", 380, 550, 28),
-    ("Health Faucet", "Hindware", "Pc", 220, 340, 45),
-    ("Bathroom Set", "Cera", "Set", 1800, 2600, 8),
-    ("Floor Trap", "Supreme", "Pc", 45, 75, 80),
-    ("Bottle Trap", "Jaquar", "Pc", 180, 280, 35),
-]
-ELECTRICAL_ITEMS = [
-    ("LED Bulb 7W", "Philips", "Pc", 55, 85, 120),
-    ("LED Bulb 9W", "Philips", "Pc", 65, 95, 150),
-    ("LED Bulb 12W", "Syska", "Pc", 75, 110, 100),
-    ("LED Tube 20W", "Philips", "Pc", 120, 180, 60),
-    ("Switch 6A", "Anchor", "Pc", 18, 32, 200),
-    ("Switch 16A", "Anchor", "Pc", 28, 48, 150),
-    ("MCB 16A", "Havells", "Pc", 85, 135, 80),
-    ("MCB 32A", "Havells", "Pc", 110, 165, 60),
-    ("Ceiling Fan 48 inch", "Crompton", "Pc", 1100, 1550, 15),
-    ("Ceiling Fan 36 inch", "Orient", "Pc", 950, 1350, 18),
-    ("Extension Board 4 Socket", "Havells", "Pc", 280, 420, 40),
-    ("Wire 1.0 sq mm", "Polycab", "Coil", 850, 1200, 25),
-    ("Wire 1.5 sq mm", "Polycab", "Coil", 1100, 1550, 20),
-    ("Wire 2.5 sq mm", "Finolex", "Coil", 1650, 2300, 15),
-]
-TOOL_ITEMS = [
-    ("Claw Hammer 500g", "Taparia", "Pc", 180, 280, 40),
-    ("Claw Hammer 750g", "Taparia", "Pc", 240, 360, 30),
-    ("Screwdriver Set", "Stanley", "Set", 220, 350, 35),
-    ("Pliers 8 inch", "Taparia", "Pc", 160, 250, 45),
-    ("Adjustable Wrench 10 inch", "Taparia", "Pc", 280, 420, 30),
-    ("Measuring Tape 5m", "Stanley", "Pc", 120, 190, 55),
-    ("Hacksaw Frame", "Taparia", "Pc", 85, 140, 50),
-    ("Pipe Wrench 14 inch", "Taparia", "Pc", 420, 620, 20),
-]
-PAINT_ITEMS = [
-    ("Enamel Paint White 1L", "Asian", "Can", 180, 280, 40),
-    ("Enamel Paint Black 1L", "Asian", "Can", 180, 280, 35),
-    ("Primer 1L", "Berger", "Can", 140, 220, 45),
-    ("Wall Putty 1kg", "Birla", "Bag", 45, 75, 80),
-    ("Distemper White 10L", "Asian", "Bucket", 420, 620, 15),
-]
-FASTENER_ITEMS = [
-    ("Screw Set 1 inch", "Generic", "Pkt", 25, 45, 100),
-    ("Screw Set 2 inch", "Generic", "Pkt", 35, 55, 90),
-    ("Nail Box 1 inch", "Generic", "Box", 40, 65, 70),
-    ("Bolt Nut Set M8", "Generic", "Pkt", 55, 85, 60),
-    ("Wall Plug 8mm", "Generic", "Pkt", 18, 32, 150),
-]
-HARDWARE_ITEMS = [
-    ("Steel Rod 8mm", "Tata", "Pc", 120, 180, 50),
-    ("Steel Rod 10mm", "Tata", "Pc", 150, 220, 45),
-    ("Steel Rod 12mm", "Tata", "Pc", 180, 240, 40),
-    ("Aluminium Sheet 2ft", "Hindalco", "Feet", 220, 290, 30),
-    ("Door Hinge 4 inch", "Generic", "Pc", 35, 58, 120),
-    ("Door Lock", "Godrej", "Pc", 280, 420, 35),
-    ("Padlock 50mm", "Godrej", "Pc", 120, 185, 50),
+# name, category, brand, unit, purchase, sale, stock, hsn, gst_rate
+BEAUTY_ITEMS = [
+    ("Matte Liquid Lipstick - Ruby Rush", "Lips", "Jordan Beauty", "Pc", 180, 349, 60, "3304", 18),
+    ("Matte Liquid Lipstick - Nude Bloom", "Lips", "Jordan Beauty", "Pc", 180, 349, 55, "3304", 18),
+    ("Matte Liquid Lipstick - Berry Crush", "Lips", "Jordan Beauty", "Pc", 180, 349, 50, "3304", 18),
+    ("Cream Lipstick - Soft Rose", "Lips", "Jordan Beauty", "Pc", 120, 249, 70, "3304", 18),
+    ("Cream Lipstick - Coral Kiss", "Lips", "Jordan Beauty", "Pc", 120, 249, 65, "3304", 18),
+    ("Lip Gloss - Crystal Shine", "Lips", "Jordan Beauty", "Pc", 90, 199, 80, "3304", 18),
+    ("Lip Balm SPF15 - Cherry", "Lips", "Jordan Beauty", "Pc", 45, 99, 120, "3304", 18),
+    ("Lip Liner Pencil - Deep Red", "Lips", "Jordan Beauty", "Pc", 55, 129, 90, "3304", 18),
+    ("Lip Tint - Peach Crush", "Lips", "Jordan Beauty", "Pc", 70, 159, 75, "3304", 18),
+    ("Lip Oil - Honey Glow", "Lips", "Jordan Beauty", "Pc", 95, 199, 60, "3304", 18),
+    ("Foundation Stick - Ivory", "Face", "Jordan Beauty", "Pc", 220, 449, 40, "3304", 18),
+    ("Foundation Stick - Beige", "Face", "Jordan Beauty", "Pc", 220, 449, 45, "3304", 18),
+    ("Foundation Stick - Sand", "Face", "Jordan Beauty", "Pc", 220, 449, 40, "3304", 18),
+    ("Compact Powder - Natural", "Face", "Jordan Beauty", "Pc", 140, 299, 55, "3304", 18),
+    ("Loose Setting Powder", "Face", "Jordan Beauty", "Pc", 160, 349, 50, "3304", 18),
+    ("Blush Compact - Soft Pink", "Face", "Jordan Beauty", "Pc", 110, 249, 60, "3304", 18),
+    ("Blush Compact - Warm Peach", "Face", "Jordan Beauty", "Pc", 110, 249, 55, "3304", 18),
+    ("Highlighter Palette - Glow", "Face", "Jordan Beauty", "Pc", 180, 399, 40, "3304", 18),
+    ("Contour Stick - Soft Sculpt", "Face", "Jordan Beauty", "Pc", 150, 329, 45, "3304", 18),
+    ("BB Cream SPF30 - Light", "Face", "Jordan Beauty", "Pc", 130, 279, 50, "3304", 18),
+    ("BB Cream SPF30 - Medium", "Face", "Jordan Beauty", "Pc", 130, 279, 50, "3304", 18),
+    ("Face Primer - Pore Blur", "Face", "Jordan Beauty", "Pc", 160, 349, 40, "3304", 18),
+    ("Setting Spray - Matte Finish", "Face", "Jordan Beauty", "Pc", 140, 299, 45, "3304", 18),
+    ("Kajal Pencil - Intense Black", "Eyes", "Jordan Beauty", "Pc", 40, 99, 150, "3304", 18),
+    ("Kajal Pencil - Brown Soft", "Eyes", "Jordan Beauty", "Pc", 40, 99, 120, "3304", 18),
+    ("Eyeliner Pen - Waterproof", "Eyes", "Jordan Beauty", "Pc", 80, 179, 90, "3304", 18),
+    ("Mascara - Volume Curl", "Eyes", "Jordan Beauty", "Pc", 120, 249, 70, "3304", 18),
+    ("Eyeshadow Palette - Nude 9", "Eyes", "Jordan Beauty", "Pc", 220, 499, 35, "3304", 18),
+    ("Eyeshadow Palette - Smoky 9", "Eyes", "Jordan Beauty", "Pc", 220, 499, 30, "3304", 18),
+    ("Eyebrow Pencil - Soft Brown", "Eyes", "Jordan Beauty", "Pc", 60, 149, 80, "3304", 18),
+    ("False Lashes - Natural", "Eyes", "Jordan Beauty", "Pair", 50, 129, 60, "3304", 18),
+    ("Eye Primer", "Eyes", "Jordan Beauty", "Pc", 90, 199, 40, "3304", 18),
+    ("Vitamin C Face Serum 30ml", "Skincare", "Jordan Beauty", "Pc", 180, 399, 50, "3304", 18),
+    ("Hyaluronic Acid Serum 30ml", "Skincare", "Jordan Beauty", "Pc", 170, 379, 45, "3304", 18),
+    ("Niacinamide 10% Serum 30ml", "Skincare", "Jordan Beauty", "Pc", 160, 349, 50, "3304", 18),
+    ("Gentle Foaming Face Wash", "Skincare", "Jordan Beauty", "Pc", 90, 199, 80, "3304", 18),
+    ("Rose Water Toner 100ml", "Skincare", "Jordan Beauty", "Pc", 70, 159, 70, "3304", 18),
+    ("Aloe Vera Gel 150ml", "Skincare", "Jordan Beauty", "Pc", 60, 149, 90, "3304", 18),
+    ("Day Cream SPF25", "Skincare", "Jordan Beauty", "Pc", 140, 299, 55, "3304", 18),
+    ("Night Repair Cream", "Skincare", "Jordan Beauty", "Pc", 160, 349, 50, "3304", 18),
+    ("Under Eye Cream", "Skincare", "Jordan Beauty", "Pc", 120, 269, 45, "3304", 18),
+    ("Sheet Mask - Hydrating (5)", "Skincare", "Jordan Beauty", "Pack", 80, 199, 60, "3304", 18),
+    ("Clay Face Mask 50g", "Skincare", "Jordan Beauty", "Pc", 90, 219, 50, "3304", 18),
+    ("Sunscreen SPF50 PA+++", "Skincare", "Jordan Beauty", "Pc", 150, 349, 65, "3304", 18),
+    ("Argan Hair Oil 100ml", "Haircare", "Jordan Beauty", "Pc", 110, 249, 70, "3304", 18),
+    ("Onion Hair Oil 100ml", "Haircare", "Jordan Beauty", "Pc", 90, 199, 75, "3304", 18),
+    ("Repair Shampoo 200ml", "Haircare", "Jordan Beauty", "Pc", 100, 229, 60, "3304", 18),
+    ("Repair Conditioner 200ml", "Haircare", "Jordan Beauty", "Pc", 100, 229, 55, "3304", 18),
+    ("Leave-in Hair Serum", "Haircare", "Jordan Beauty", "Pc", 120, 269, 50, "3304", 18),
+    ("Hair Mask - Keratin 200ml", "Haircare", "Jordan Beauty", "Pc", 140, 319, 40, "3304", 18),
+    ("Dry Shampoo Spray", "Haircare", "Jordan Beauty", "Pc", 110, 249, 45, "3304", 18),
+    ("Hair Serum Mist", "Haircare", "Jordan Beauty", "Pc", 95, 219, 50, "3304", 18),
+    ("Body Lotion - Cocoa Butter", "Body Care", "Jordan Beauty", "Pc", 110, 249, 60, "3304", 18),
+    ("Body Wash - Fresh Bloom", "Body Care", "Jordan Beauty", "Pc", 90, 199, 70, "3304", 18),
+    ("Hand Cream - Shea", "Body Care", "Jordan Beauty", "Pc", 55, 129, 80, "3304", 18),
+    ("Body Scrub - Sugar Glow", "Body Care", "Jordan Beauty", "Pc", 100, 229, 45, "3304", 18),
+    ("Deodorant Roll-On - Soft", "Body Care", "Jordan Beauty", "Pc", 70, 159, 90, "3304", 18),
+    ("Foot Cream - Soft Care", "Body Care", "Jordan Beauty", "Pc", 60, 149, 50, "3304", 18),
+    ("Nail Polish - Classic Red", "Nail Care", "Jordan Beauty", "Pc", 45, 99, 100, "3304", 18),
+    ("Nail Polish - Nude Pink", "Nail Care", "Jordan Beauty", "Pc", 45, 99, 95, "3304", 18),
+    ("Nail Polish Remover 50ml", "Nail Care", "Jordan Beauty", "Pc", 35, 79, 80, "3304", 18),
+    ("Cuticle Oil Pen", "Nail Care", "Jordan Beauty", "Pc", 50, 119, 60, "3304", 18),
+    ("Body Mist - Floral 100ml", "Fragrance", "Jordan Beauty", "Pc", 120, 279, 50, "3304", 18),
+    ("Body Mist - Citrus 100ml", "Fragrance", "Jordan Beauty", "Pc", 120, 279, 45, "3304", 18),
+    ("Perfume Roll-On - Velvet", "Fragrance", "Jordan Beauty", "Pc", 90, 199, 55, "3304", 18),
+    ("Makeup Brush Set (8 pcs)", "Tools & Accessories", "Jordan Beauty", "Set", 180, 399, 40, "9603", 18),
+    ("Beauty Blender Sponge (2)", "Tools & Accessories", "Jordan Beauty", "Pack", 60, 149, 70, "9603", 18),
+    ("Eyelash Curler", "Tools & Accessories", "Jordan Beauty", "Pc", 50, 129, 50, "9603", 18),
+    ("Tweezers - Precision", "Tools & Accessories", "Jordan Beauty", "Pc", 35, 89, 60, "9603", 18),
+    ("Makeup Remover Wipes (30)", "Tools & Accessories", "Jordan Beauty", "Pack", 70, 159, 80, "3304", 18),
+    ("Cotton Pads (80)", "Tools & Accessories", "Jordan Beauty", "Pack", 40, 89, 100, "5601", 5),
+    ("Everyday Glam Kit", "Kits & Combos", "Jordan Beauty", "Set", 450, 999, 25, "3304", 18),
+    ("Bridal Starter Kit", "Kits & Combos", "Jordan Beauty", "Set", 900, 1899, 15, "3304", 18),
+    ("Skincare Essentials Kit", "Kits & Combos", "Jordan Beauty", "Set", 520, 1099, 20, "3304", 18),
+    ("Lip Trio Gift Set", "Kits & Combos", "Jordan Beauty", "Set", 380, 799, 30, "3304", 18),
 ]
 
 
 def _build_product_specs():
-    """Build at least MIN_PRODUCTS unique product definitions."""
+    """Build beauty / cosmetics product definitions for Jordan Fashion Hub."""
     specs = []
     idx = 1
 
-    def add(name, category, brand, unit, purchase, sale, stock):
+    def add(name, category, brand, unit, purchase, sale, stock, hsn="3304", gst_rate=18):
         nonlocal idx
         specs.append(
             {
@@ -106,53 +119,30 @@ def _build_product_specs():
                 "purchase_price": Decimal(str(purchase)),
                 "sale_price": Decimal(str(sale)),
                 "current_stock": stock,
+                "hsn_code": hsn,
+                "gst_rate": gst_rate,
             }
         )
         idx += 1
 
-    for size in PIPE_SIZES:
-        for length in PIPE_LENGTHS:
-            add(f"CPVC Pipe {size} ({length})", "Pipes & Fittings", "Supreme", "Pc", 45, 68, 80)
-            add(f"PVC Pipe {size} ({length})", "Pipes & Fittings", "Finolex", "Pc", 38, 58, 90)
+    for item in BEAUTY_ITEMS:
+        add(*item)
 
-    for size in PIPE_SIZES:
-        for fitting in FITTING_TYPES:
-            add(f"{fitting} {size} CPVC", "Pipes & Fittings", "Supreme", "Pc", 12, 22, 120)
-
-    for size in PIPE_SIZES:
-        for vtype in VALVE_TYPES:
-            base = {"Ball Valve": 85, "Gate Valve": 120, "Non-Return Valve": 95, "Foot Valve": 110}[vtype]
-            add(f"{vtype} {size}", "Valves", "Leader", "Pc", base, int(base * 1.45), 35)
-
-    for item in SANITARY_ITEMS:
-        add(item[0], "Sanitary", item[1], item[2], item[3], item[4], item[5])
-
-    for item in ELECTRICAL_ITEMS:
-        add(item[0], "Electrical", item[1], item[2], item[3], item[4], item[5])
-
-    for item in TOOL_ITEMS:
-        add(item[0], "Tools", item[1], item[2], item[3], item[4], item[5])
-
-    for item in PAINT_ITEMS:
-        add(item[0], "Paints", item[1], item[2], item[3], item[4], item[5])
-
-    for item in FASTENER_ITEMS:
-        add(item[0], "Fasteners", item[1], item[2], item[3], item[4], item[5])
-
-    for item in HARDWARE_ITEMS:
-        add(item[0], "Hardware", item[1], item[2], item[3], item[4], item[5])
-
-    # Pad with generic plumbing SKUs until we reach MIN_PRODUCTS
+    # Pad with shade / size variants until MIN_PRODUCTS
+    shades = ["Rose", "Nude", "Berry", "Coral", "Plum", "Mauve", "Wine", "Peach"]
     pad_num = 1
     while len(specs) < MIN_PRODUCTS:
+        shade = shades[(pad_num - 1) % len(shades)]
         add(
-            f"Plumbing Item {pad_num:03d}",
-            "Plumbing",
-            "Generic",
+            f"Matte Lipstick Mini - {shade} {pad_num:02d}",
+            "Lips",
+            "Jordan Beauty",
             "Pc",
-            20 + (pad_num % 40),
-            35 + (pad_num % 55),
-            20 + (pad_num % 80),
+            90 + (pad_num % 40),
+            179 + (pad_num % 80),
+            40 + (pad_num % 40),
+            "3304",
+            18,
         )
         pad_num += 1
 
@@ -309,8 +299,8 @@ class Command(BaseCommand):
         suppliers = []
         for i, (name, phone) in enumerate(
             [
-                ("National Pipe Distributors", "9876500001"),
-                ("Metro Sanitary Wholesale", "9876500002"),
+                ("Glow Cosmetics Distributors", "9876500001"),
+                ("Beauty Mart Wholesale", "9876500002"),
             ],
             1,
         ):
@@ -319,7 +309,7 @@ class Command(BaseCommand):
                 code=f"SUP-{i:04d}",
                 name=name,
                 phone=phone,
-                address=f"Industrial Estate, Sector {i}",
+                address=f"Beauty Market, Block {i}",
                 gst="",
             )
             suppliers.append(s)
@@ -329,7 +319,7 @@ class Command(BaseCommand):
                 organization=org,
                 supplier=s,
                 invoice_number=f"PINV-{s.code}",
-                notes="Opening stock",
+                notes="Opening beauty stock",
             )
             for p in all_products[:30]:
                 PurchaseItem.objects.create(
@@ -340,10 +330,10 @@ class Command(BaseCommand):
                 )
 
         customers_data = [
-            ("Foji Electrical", "Foji Singh", "8395110043", "Bhiwani Road", 0),
-            ("Ravi Traders", "Ravi Sharma", "9123400001", "Civil Lines", 0),
-            ("City Wholesale", "Amit Verma", "9123400002", "Industrial Area", 1500),
-            ("Metro Retail Shop", "Suresh Patel", "9123400003", "Station Road", -500),
+            ("Sejal Beauty Studio", "Sejal", "8395110043", "MG Road", 0),
+            ("Glam Parlour", "Ravi Sharma", "9123400001", "Civil Lines", 0),
+            ("Urban Makeup Hub", "Amit Verma", "9123400002", "Market Road", 1500),
+            ("Style & Glow Salon", "Suresh Patel", "9123400003", "Station Road", -500),
         ]
         customers = []
         for i, (shop, owner, phone, area, opening) in enumerate(customers_data, 1):
@@ -360,40 +350,41 @@ class Command(BaseCommand):
             )
             customers.append(c)
 
-        ball_valve = Product.objects.filter(name__icontains="Ball Valve 1/2 inch").first()
-        cpvc_elbow = Product.objects.filter(name__icontains="Elbow 1/2 inch CPVC").first()
-        if not ball_valve:
-            ball_valve = all_products[0]
-        if not cpvc_elbow:
-            cpvc_elbow = all_products[1] if len(all_products) > 1 else all_products[0]
+        lipstick = Product.objects.filter(name__icontains="Matte Liquid Lipstick - Ruby").first()
+        kajal = Product.objects.filter(name__icontains="Kajal Pencil - Intense Black").first()
+        if not lipstick:
+            lipstick = all_products[0]
+        if not kajal:
+            kajal = all_products[1] if len(all_products) > 1 else all_products[0]
 
         today = timezone.now()
+        sample_subtotal = (lipstick.sale_price * 2 + kajal.sale_price * 3).quantize(Decimal("0.01"))
         bill = Bill.objects.create(
             organization=org,
-            bill_number="BILL-0001",
+            bill_number="INV-0001",
             customer=customers[0],
-            subtotal=Decimal("1320"),
+            subtotal=sample_subtotal,
             discount_amount=Decimal("0"),
             gst_amount=Decimal("0"),
             round_off=Decimal("0"),
-            total=Decimal("1320"),
-            paid_amount=Decimal("800"),
+            total=sample_subtotal,
+            paid_amount=(sample_subtotal * Decimal("0.6")).quantize(Decimal("0.01")),
             payment_mode="partial",
-            notes="Sample opening bill",
+            notes="Sample opening beauty bill",
         )
         BillItem.objects.create(
             bill=bill,
-            product=ball_valve,
-            quantity=10,
-            rate=ball_valve.sale_price,
-            amount=ball_valve.sale_price * 10,
+            product=lipstick,
+            quantity=2,
+            rate=lipstick.sale_price,
+            amount=lipstick.sale_price * 2,
         )
         BillItem.objects.create(
             bill=bill,
-            product=cpvc_elbow,
-            quantity=20,
-            rate=cpvc_elbow.sale_price,
-            amount=cpvc_elbow.sale_price * 20,
+            product=kajal,
+            quantity=3,
+            rate=kajal.sale_price,
+            amount=kajal.sale_price * 3,
         )
         bill.created_at = today - timezone.timedelta(days=2)
         bill.save(update_fields=["created_at"])
@@ -402,9 +393,9 @@ class Command(BaseCommand):
             organization=org,
             customer=customers[0],
             bill=bill,
-            amount=Decimal("800"),
+            amount=bill.paid_amount,
             mode="cash",
-            notes="Partial payment on BILL-0001",
+            notes=f"Partial payment on {bill.bill_number}",
         )
 
         from django.contrib.auth import get_user_model

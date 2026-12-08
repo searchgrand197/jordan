@@ -27,7 +27,13 @@ export function toBillPayloadItem(l: BillLine): BillItemPayload {
 export function formatApiError(err: unknown, fallback: string): string {
   const data = (err as { response?: { data?: unknown } })?.response?.data;
   if (!data) return fallback;
-  if (typeof data === "string") return data;
+  if (typeof data === "string") {
+    const trimmed = data.trim();
+    if (/^<!doctype html/i.test(trimmed) || /^<html/i.test(trimmed)) {
+      return `${fallback} (server error)`;
+    }
+    return trimmed.slice(0, 280);
+  }
   if (typeof data !== "object" || data === null) return fallback;
 
   const record = data as Record<string, unknown>;

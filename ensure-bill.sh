@@ -148,17 +148,29 @@ if profile.organization_id != org.id or profile.role != UserProfile.ROLE_OWNER:
 print(f"owner_ready username={user.username} active={user.is_active} created={created}")
 PY
 
-# Seed demo catalog only when the ledger has no products yet (owner is already ensured above).
-PRODUCT_COUNT="$(python - <<'PY'
+# Replace plumbing leftover catalogs with beauty products; seed if empty.
+NEED_BEAUTY_SEED="$(python - <<'PY'
 import os, django
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 django.setup()
 from products.models import Product
-print(Product.objects.count())
+from django.db.models import Q
+count = Product.objects.count()
+plumbing = Product.objects.filter(
+    Q(name__icontains="Ball Valve")
+    | Q(name__icontains="CPVC")
+    | Q(name__icontains="Plumbing")
+    | Q(category__name__icontains="Pipes")
+).exists()
+if count == 0 or plumbing:
+    print("reset")
+else:
+    print("ok")
 PY
 )"
-if [[ "${PRODUCT_COUNT}" == "0" ]]; then
-  python manage.py seed_data || echo "WARN: seed_data failed"
+if [[ "${NEED_BEAUTY_SEED}" == "reset" ]]; then
+  echo "==> Seeding beauty product catalog"
+  python manage.py seed_data --reset || echo "WARN: seed_data failed"
 fi
 
 echo "==> Ensuring BusinessSettings row exists"
@@ -217,17 +229,18 @@ WantedBy=multi-user.target
 EOF
 
 # SQLite must be writable by gunicorn (www-data). Root migrate leaves -wal/-shm as root
-# and that makes /api/auth/me and settings return 500 after a successful login.
+# and Save & Print then returns HTML 500 (attempt to write a readonly database).
+systemctl stop "${BILL_SERVICE_NAME}" 2>/dev/null || true
+if [[ -f "${BILL_DIR}/db.sqlite3" ]]; then
+  sqlite3 "${BILL_DIR}/db.sqlite3" "PRAGMA wal_checkpoint(TRUNCATE);" 2>/dev/null || true
+  rm -f "${BILL_DIR}/db.sqlite3-wal" "${BILL_DIR}/db.sqlite3-shm"
+fi
 chown -R "${APP_USER}:${APP_USER}" \
   "${BILL_DIR}/media" \
   "${BILL_DIR}/staticfiles" \
   "${BILL_DIR}/logs" 2>/dev/null || true
-for dbf in "${BILL_DIR}/db.sqlite3" "${BILL_DIR}/db.sqlite3-wal" "${BILL_DIR}/db.sqlite3-shm"; do
-  if [[ -e "${dbf}" ]]; then
-    chown "${APP_USER}:${APP_USER}" "${dbf}"
-    chmod 664 "${dbf}"
-  fi
-done
+chown "${APP_USER}:${APP_USER}" "${BILL_DIR}/db.sqlite3" 2>/dev/null || true
+chmod 664 "${BILL_DIR}/db.sqlite3" 2>/dev/null || true
 chmod 775 "${BILL_DIR}"
 chmod -R a+rX "${BILL_DIR}/frontend/dist"
 chmod 640 "${BILL_ENV_FILE}"
@@ -238,7 +251,6 @@ chmod a+x "${APP_DIR}" "${BILL_DIR}" "${BILL_DIR}/frontend" "${BILL_DIR}/fronten
 su -s /bin/bash "${APP_USER}" -c "cd '${BILL_DIR}' && '${BILL_VENV_DIR}/bin/python' - <<'PY'
 import os, django
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
-# Load .env for USE_SQLITE etc. when not using systemd EnvironmentFile.
 from pathlib import Path
 env_path = Path('.env')
 if env_path.exists():
@@ -250,12 +262,20 @@ if env_path.exists():
         os.environ.setdefault(k.strip(), v.strip().strip(chr(39)).strip(chr(34)))
 django.setup()
 from django.contrib.auth import get_user_model
+from django.db import connection
 from business.models import BusinessSettings
+from billing.models import Bill
 u = get_user_model().objects.filter(username='owner').first()
 assert u and u.check_password('Wholesale@2026'), 'owner password mismatch'
 s = BusinessSettings.objects.first()
 assert s is not None, 'BusinessSettings missing'
-print('service_user_db_ok', u.username, s.id)
+# Prove writes work as www-data (this is what Save & Print needs).
+with connection.cursor() as cursor:
+    cursor.execute('CREATE TABLE IF NOT EXISTS _write_probe (id INTEGER PRIMARY KEY)')
+    cursor.execute('INSERT INTO _write_probe DEFAULT VALUES')
+    cursor.execute('DELETE FROM _write_probe')
+    cursor.execute('DROP TABLE _write_probe')
+print('service_user_db_ok', u.username, s.id, 'bills', Bill.objects.count())
 PY"
 
 echo "==> Rewriting Nginx site (HTTP + HTTPS) with /bill/ routes"

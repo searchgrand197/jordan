@@ -266,6 +266,24 @@ class CustomerPortalSimpleBillCreateView(CustomerPortalMixin, APIView):
         if not data["items"]:
             return Response({"detail": "Add at least one product."}, status=400)
 
+        try:
+            return self._create_simple_bill(request, customer, data)
+        except Exception as exc:
+            import logging
+            import traceback
+
+            logging.getLogger("billing").exception("Simple bill create failed")
+            return Response(
+                {
+                    "detail": f"Could not save bill: {exc.__class__.__name__}: {exc}",
+                    "trace": traceback.format_exc().splitlines()[-8:],
+                },
+                status=500,
+            )
+
+    def _create_simple_bill(self, request, customer, data):
+        from django.utils import timezone
+
         # Bypassed stock check for portal quick sale as per user request
 
         name = (data.get("customer_name") or "").strip()
@@ -276,7 +294,6 @@ class CustomerPortalSimpleBillCreateView(CustomerPortalMixin, APIView):
 
         bill_at = data.get("bill_at")
         if bill_at is not None:
-            from django.utils import timezone
             if timezone.is_naive(bill_at):
                 bill_at = timezone.make_aware(bill_at, timezone.get_current_timezone())
 
@@ -296,7 +313,7 @@ class CustomerPortalSimpleBillCreateView(CustomerPortalMixin, APIView):
 
         bill = Bill.objects.create(**create_kwargs)
         for item in data["items"]:
-            product = Product.objects.get(pk=item["product"])
+            product = Product.all_objects.get(pk=item["product"], organization=customer.organization)
             BillItem.objects.create(
                 bill=bill,
                 product=product,
@@ -320,6 +337,7 @@ class CustomerPortalSimpleBillCreateView(CustomerPortalMixin, APIView):
             bill.payment_mode = requested_mode if requested_mode in ("cash", "upi") else "cash"
         else:
             bill.payment_mode = "partial"
+        bill.updated_at = timezone.now()
         bill.save(update_fields=["paid_amount", "payment_mode", "updated_at"])
 
         if paid > 0:
@@ -342,8 +360,11 @@ class CustomerPortalSimpleBillCreateView(CustomerPortalMixin, APIView):
         res_data = BillSerializer(bill).data
         if bill_customer and bill_customer.phone and bill_customer.phone.strip() and bill_customer.phone != "0000000000":
             from core.whatsapp import send_bill_pdf_to_whatsapp
-            wa_result = send_bill_pdf_to_whatsapp(bill, request)
-            res_data["whatsapp"] = wa_result
+            try:
+                wa_result = send_bill_pdf_to_whatsapp(bill, request)
+                res_data["whatsapp"] = wa_result
+            except Exception as wa_exc:
+                res_data["whatsapp"] = {"status": "error", "detail": str(wa_exc)}
         return Response(res_data, status=201)
 
 
