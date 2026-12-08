@@ -79,13 +79,24 @@ export default function AuthProvider({ children }) {
       isAuthenticated: Boolean(user),
       isCheckingSession,
       login,
+      loginWithFirebase,
       register,
       logout,
       updateProfile,
       saveBeautyProfile,
       applyUser,
     }),
-    [user, isCheckingSession, login, register, logout, updateProfile, saveBeautyProfile, applyUser],
+    [
+      user,
+      isCheckingSession,
+      login,
+      loginWithFirebase,
+      register,
+      logout,
+      updateProfile,
+      saveBeautyProfile,
+      applyUser,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
