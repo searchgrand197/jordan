@@ -56,12 +56,22 @@ OWNER_EMAIL=owner@jordan.local
 WHATSAPP_AUTO_START=False
 EOF
 fi
-if grep -q '^USE_SQLITE=' "${BILL_ENV_FILE}"; then
-  sed -i 's/^USE_SQLITE=.*/USE_SQLITE=true/' "${BILL_ENV_FILE}"
-else
-  echo 'USE_SQLITE=true' >> "${BILL_ENV_FILE}"
-fi
-grep -q '^WHATSAPP_AUTO_START=' "${BILL_ENV_FILE}" || echo 'WHATSAPP_AUTO_START=False' >> "${BILL_ENV_FILE}"
+
+ensure_env_line() {
+  local key="$1"
+  local value="$2"
+  if grep -q "^${key}=" "${BILL_ENV_FILE}"; then
+    sed -i "s|^${key}=.*|${key}=${value}|" "${BILL_ENV_FILE}"
+  else
+    echo "${key}=${value}" >> "${BILL_ENV_FILE}"
+  fi
+}
+
+ensure_env_line USE_SQLITE true
+ensure_env_line WHATSAPP_AUTO_START False
+ensure_env_line OWNER_USERNAME owner
+ensure_env_line OWNER_PASSWORD 'Wholesale@2026'
+ensure_env_line OWNER_EMAIL owner@jordan.local
 
 echo "==> Python venv + migrate"
 if [[ ! -x "${BILL_VENV_DIR}/bin/python" ]]; then
@@ -80,15 +90,74 @@ set +a
 export USE_SQLITE=true
 python manage.py migrate --noinput
 python manage.py collectstatic --noinput
-ORG_COUNT="$(python - <<'PY'
+
+echo "==> Ensuring owner login (owner / Wholesale@2026)"
+python - <<'PY'
+import os
+import django
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+django.setup()
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from accounts.models import Organization, UserProfile
+
+User = get_user_model()
+username = getattr(settings, "OWNER_USERNAME", "owner")
+password = getattr(settings, "OWNER_PASSWORD", "Wholesale@2026")
+email = getattr(settings, "OWNER_EMAIL", "owner@jordan.local")
+
+user, created = User.objects.get_or_create(
+    username=username,
+    defaults={
+        "email": email,
+        "is_staff": True,
+        "is_superuser": True,
+        "is_active": True,
+    },
+)
+changed = created
+if not user.is_active or not user.is_staff or not user.is_superuser:
+    user.is_active = True
+    user.is_staff = True
+    user.is_superuser = True
+    changed = True
+if email and user.email != email:
+    user.email = email
+    changed = True
+if created or not user.check_password(password):
+    user.set_password(password)
+    changed = True
+if changed:
+    user.save()
+
+org, _ = Organization.objects.get_or_create(
+    slug="default",
+    defaults={"name": "Jordan Fashion Hub"},
+)
+profile, _ = UserProfile.objects.get_or_create(
+    user=user,
+    defaults={"organization": org, "role": UserProfile.ROLE_OWNER},
+)
+if profile.organization_id != org.id or profile.role != UserProfile.ROLE_OWNER:
+    profile.organization = org
+    profile.role = UserProfile.ROLE_OWNER
+    profile.save(update_fields=["organization", "role"])
+
+print(f"owner_ready username={user.username} active={user.is_active} created={created}")
+PY
+
+# Seed demo catalog only when the ledger has no products yet (owner is already ensured above).
+PRODUCT_COUNT="$(python - <<'PY'
 import os, django
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 django.setup()
-from accounts.models import Organization
-print(Organization.objects.count())
+from products.models import Product
+print(Product.objects.count())
 PY
 )"
-if [[ "${ORG_COUNT}" == "0" ]]; then
+if [[ "${PRODUCT_COUNT}" == "0" ]]; then
   python manage.py seed_data || echo "WARN: seed_data failed"
 fi
 
