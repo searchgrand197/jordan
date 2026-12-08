@@ -164,8 +164,8 @@ if [[ -f "${BILL_DIR}/manage.py" ]]; then
   pip install -q -r "${BILL_DIR}/requirements.txt"
   pip install -q gunicorn
   cd "${BILL_DIR}"
-  python manage.py migrate --noinput
   mkdir -p media staticfiles logs
+  python manage.py migrate --noinput
   python manage.py collectstatic --noinput
   if [[ "${SEED_DATA}" == "1" ]]; then
     ORG_COUNT="$(python - <<'PY'

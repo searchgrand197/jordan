@@ -156,7 +156,11 @@ WHATSAPP_LOCAL_GATEWAY_URL = config(
 )
 WHATSAPP_AUTO_START = config("WHATSAPP_AUTO_START", default=True, cast=bool)
 
-# Logging Strategy
+# Logging Strategy — create log dir before FileHandler opens the file
+LOG_DIR = BASE_DIR / "logs"
+LOG_DIR.mkdir(parents=True, exist_ok=True)
+(BASE_DIR / "media").mkdir(parents=True, exist_ok=True)
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -174,7 +178,7 @@ LOGGING = {
         "messaging_file": {
             "level": "INFO",
             "class": "logging.handlers.RotatingFileHandler",
-            "filename": BASE_DIR / "media/messaging.log",  # Use media dir to make it writable and persisted
+            "filename": str(LOG_DIR / "messaging.log"),
             "maxBytes": 1024 * 1024 * 5,  # 5 MB
             "backupCount": 5,
             "formatter": "verbose",
