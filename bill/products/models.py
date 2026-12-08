@@ -38,13 +38,24 @@ class Product(models.Model):
         max_digits=10,
         decimal_places=2,
         default=0,
-        help_text="Wholesale / party price (inclusive)",
+        help_text="Wholesale / party price (GST-inclusive when GST is on)",
     )
     retail_price = models.DecimalField(
         max_digits=10,
         decimal_places=2,
         default=0,
-        help_text="Walk-in / quick sale price (inclusive). If 0, uses wholesale price.",
+        help_text="Walk-in / quick sale price (GST-inclusive when GST is on). If 0, uses wholesale price.",
+    )
+    hsn_code = models.CharField(
+        max_length=16,
+        blank=True,
+        help_text="HSN / SAC code printed on tax invoices",
+    )
+    gst_rate = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=0,
+        help_text="GST % for this item. 0 = use shop default GST rate.",
     )
     current_stock = models.IntegerField(default=0)
     minimum_stock = models.IntegerField(

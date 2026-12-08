@@ -3,6 +3,9 @@ export interface InvoicePrintItem {
   name: string;
   pack: string;
   hsn: string;
+  gst_rate?: string;
+  taxable?: string;
+  gst_amount?: string;
   batch: string;
   exp: string;
   mrp: string;
@@ -20,6 +23,9 @@ export interface InvoicePrintData {
   payment_mode: string;
   amount_in_words: string;
   remark: string;
+  document_title?: string;
+  gst_enabled?: boolean;
+  is_interstate?: boolean;
   shop: {
     name: string;
     address: string;
@@ -32,11 +38,21 @@ export interface InvoicePrintData {
     name: string;
     phone: string;
     address: string;
+    gst?: string;
   };
   items: InvoicePrintItem[];
   summary: {
     total_qty: number;
     subtotal: string;
+    taxable?: string | null;
+    gst_rate?: string | null;
+    cgst_rate?: string | null;
+    sgst_rate?: string | null;
+    igst_rate?: string | null;
+    cgst?: string | null;
+    sgst?: string | null;
+    igst?: string | null;
+    gst_amount?: string | null;
     discount: string | null;
     discount_percent: string | null;
     round_off: string | null;

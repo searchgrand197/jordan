@@ -105,10 +105,11 @@ def _table_style(extra=None) -> TableStyle:
 def build_invoice_pdf(bill, settings=None, balance_info: dict | None = None) -> BytesIO:
     from business.models import BusinessSettings
 
-    settings = settings or BusinessSettings.load()
+    settings = settings or BusinessSettings.load(bill.organization)
     invoice_no = _ensure_invoice_number(bill)
     buyer = _buyer_from_bill(bill)
     items = list(bill.items.select_related("product").all())
+    gst_on = bool(getattr(settings, "gst_enabled", False))
 
     buffer = BytesIO()
     doc = SimpleDocTemplate(
@@ -158,20 +159,26 @@ def build_invoice_pdf(bill, settings=None, balance_info: dict | None = None) -> 
     if settings.email:
         meta_parts.append(f"E-Mail: {settings.email}")
     if settings.gst_number:
-        meta_parts.append(f"GST: {settings.gst_number}")
+        meta_parts.append(f"GSTIN: {settings.gst_number}")
     if meta_parts:
         shop_details.append(" · ".join(meta_parts))
     
     left_text = f"{shop_title}<br/>" + "<br/>".join(f"<font size=7.5 color='#333333'>{part}</font>" for part in shop_details)
     left_paragraph = _p(left_text, value_style)
 
-    center_paragraph = _p("<b>ESTIMATE<br/>BILL</b>", ParagraphStyle("H2", parent=bold, fontSize=14, leading=17, alignment=TA_CENTER))
+    title_html = "<b>TAX<br/>INVOICE</b>" if gst_on else "<b>ESTIMATE<br/>BILL</b>"
+    center_paragraph = _p(title_html, ParagraphStyle("H2", parent=bold, fontSize=14, leading=17, alignment=TA_CENTER))
 
     cust_table_data = [
         [_p("<b>Customer Name</b>", value_style), _p(buyer["name"] or "Walk-in", value_style, user_content=True)],
         [_p("<b>Customer Phone</b>", value_style), _p(buyer["phone"] or "—", value_style, user_content=True)],
         [_p("<b>Customer Address</b>", value_style), _p(buyer["address"] or "—", value_style, user_content=True)],
     ]
+    if gst_on:
+        cust_gst = getattr(bill.customer, "gst", "") or "—"
+        cust_table_data.append(
+            [_p("<b>Customer GSTIN</b>", value_style), _p(cust_gst, value_style, user_content=True)]
+        )
     cust_table = Table(cust_table_data, colWidths=[cw * 0.13, cw * 0.25])
     cust_table.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -258,24 +265,47 @@ def build_invoice_pdf(bill, settings=None, balance_info: dict | None = None) -> 
         textColor=colors.white,
         wordWrap="LTR",
     )
-    item_header = [
-        _p("SN", header_cell),
-        _p("PRODUCT NAME", header_desc),
-        _p("QTY", header_cell),
-        _p("RATE", header_cell),
-        _p("AMOUNT", header_cell),
-    ]
+    if gst_on:
+        item_header = [
+            _p("SN", header_cell),
+            _p("PRODUCT NAME", header_desc),
+            _p("HSN", header_cell),
+            _p("QTY", header_cell),
+            _p("RATE", header_cell),
+            _p("AMOUNT", header_cell),
+        ]
+    else:
+        item_header = [
+            _p("SN", header_cell),
+            _p("PRODUCT NAME", header_desc),
+            _p("QTY", header_cell),
+            _p("RATE", header_cell),
+            _p("AMOUNT", header_cell),
+        ]
     item_rows = [item_header]
     for idx, line in enumerate(items, start=1):
-        item_rows.append(
-            [
-                _p(str(idx), cell_center),
-                _p(line.product.name, cell_desc, user_content=True),
-                _p(str(line.quantity), cell_center),
-                _p(_fmt(line.rate), cell_right),
-                _p(_fmt(line.amount), cell_right),
-            ]
-        )
+        hsn = (getattr(line, "hsn_code", "") or getattr(line.product, "hsn_code", "") or getattr(line.product, "code", "") or "—")
+        if gst_on:
+            item_rows.append(
+                [
+                    _p(str(idx), cell_center),
+                    _p(line.product.name, cell_desc, user_content=True),
+                    _p(hsn, cell_center, user_content=True),
+                    _p(str(line.quantity), cell_center),
+                    _p(_fmt(line.rate), cell_right),
+                    _p(_fmt(line.amount), cell_right),
+                ]
+            )
+        else:
+            item_rows.append(
+                [
+                    _p(str(idx), cell_center),
+                    _p(line.product.name, cell_desc, user_content=True),
+                    _p(str(line.quantity), cell_center),
+                    _p(_fmt(line.rate), cell_right),
+                    _p(_fmt(line.amount), cell_right),
+                ]
+            )
 
     subtotal = bill.subtotal
     discount = bill.discount_amount or Decimal("0")
@@ -285,43 +315,52 @@ def build_invoice_pdf(bill, settings=None, balance_info: dict | None = None) -> 
     total_qty = sum(int(i.quantity or 0) for i in items)
     words = amount_in_words(grand)
 
-    summary_left_text = f"<b>Subtotal Rs {_fmt(subtotal)}</b>   <font size=7 color='#666666'>Non-GST bill (no tax)</font>"
+    gst_note = "Prices inclusive of GST" if gst_on else "Non-GST bill (no tax)"
+    summary_left_text = f"<b>Subtotal Rs {_fmt(subtotal)}</b>   <font size=7 color='#666666'>{gst_note}</font>"
     summary_qty_text = f"<b>Total Qty {total_qty}</b>"
-    
-    item_rows.append([
-        _p(summary_left_text, value_style), "",
-        _p(summary_qty_text, right), "",
-        ""
-    ])
 
-    col_widths = [
-        cw * 0.05,   # SN
-        cw * 0.52,   # Product
-        cw * 0.09,   # Qty
-        cw * 0.14,   # Rate
-        cw * 0.20,   # Amount
-    ]
+    if gst_on:
+        item_rows.append([
+            _p(summary_left_text, value_style), "", "",
+            _p(summary_qty_text, right), "",
+            ""
+        ])
+        col_widths = [
+            cw * 0.05,   # SN
+            cw * 0.40,   # Product
+            cw * 0.12,   # HSN
+            cw * 0.09,   # Qty
+            cw * 0.14,   # Rate
+            cw * 0.20,   # Amount
+        ]
+    else:
+        item_rows.append([
+            _p(summary_left_text, value_style), "",
+            _p(summary_qty_text, right), "",
+            ""
+        ])
+        col_widths = [
+            cw * 0.05,   # SN
+            cw * 0.52,   # Product
+            cw * 0.09,   # Qty
+            cw * 0.14,   # Rate
+            cw * 0.20,   # Amount
+        ]
 
     items_last_row = len(items)
     summary_row_idx = len(items) + 1
+    last_col = 5 if gst_on else 4
 
     table_styles = [
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#4a4a4a")),
         ("ALIGN", (0, 0), (0, items_last_row), "CENTER"),
-        ("ALIGN", (2, 0), (2, items_last_row), "CENTER"),
-        ("ALIGN", (3, 0), (3, items_last_row), "RIGHT"),
-        ("ALIGN", (4, 0), (4, items_last_row), "RIGHT"),
         ("VALIGN", (0, 0), (-1, items_last_row), "MIDDLE"),
         ("TOPPADDING", (0, 0), (-1, 0), _PAD_ITEM + 1),
         ("BOTTOMPADDING", (0, 0), (-1, 0), _PAD_ITEM + 1),
         ("TOPPADDING", (0, 1), (-1, items_last_row), _PAD_ITEM),
         ("BOTTOMPADDING", (0, 1), (-1, items_last_row), _PAD_ITEM),
         ("LEFTPADDING", (1, 0), (1, items_last_row), _PAD_ITEM + 2),
-        ("RIGHTPADDING", (4, 0), (4, items_last_row), _PAD_ITEM + 2),
         ("LEFTPADDING", (0, 0), (0, items_last_row), _CELL_PAD),
-        ("RIGHTPADDING", (2, 0), (4, items_last_row), _CELL_PAD + 1),
-        ("SPAN", (0, summary_row_idx), (1, summary_row_idx)),
-        ("SPAN", (2, summary_row_idx), (3, summary_row_idx)),
         ("BACKGROUND", (0, summary_row_idx), (-1, summary_row_idx), colors.HexColor("#f0f0f0")),
         ("LINEABOVE", (0, summary_row_idx), (-1, summary_row_idx), _BORDER, colors.black),
         ("LINEBELOW", (0, summary_row_idx), (-1, summary_row_idx), _BORDER, colors.black),
@@ -329,8 +368,30 @@ def build_invoice_pdf(bill, settings=None, balance_info: dict | None = None) -> 
         ("TOPPADDING", (0, summary_row_idx), (-1, summary_row_idx), 4),
         ("BOTTOMPADDING", (0, summary_row_idx), (-1, summary_row_idx), 4),
         ("LEFTPADDING", (0, summary_row_idx), (0, summary_row_idx), 6),
-        ("RIGHTPADDING", (2, summary_row_idx), (3, summary_row_idx), 6),
+        ("RIGHTPADDING", (last_col, 0), (last_col, items_last_row), _PAD_ITEM + 2),
     ]
+    if gst_on:
+        table_styles.extend(
+            [
+                ("ALIGN", (2, 0), (2, items_last_row), "CENTER"),
+                ("ALIGN", (3, 0), (3, items_last_row), "CENTER"),
+                ("ALIGN", (4, 0), (5, items_last_row), "RIGHT"),
+                ("SPAN", (0, summary_row_idx), (2, summary_row_idx)),
+                ("SPAN", (3, summary_row_idx), (4, summary_row_idx)),
+                ("RIGHTPADDING", (3, summary_row_idx), (4, summary_row_idx), 6),
+            ]
+        )
+    else:
+        table_styles.extend(
+            [
+                ("ALIGN", (2, 0), (2, items_last_row), "CENTER"),
+                ("ALIGN", (3, 0), (4, items_last_row), "RIGHT"),
+                ("RIGHTPADDING", (2, 0), (4, items_last_row), _CELL_PAD + 1),
+                ("SPAN", (0, summary_row_idx), (1, summary_row_idx)),
+                ("SPAN", (2, summary_row_idx), (3, summary_row_idx)),
+                ("RIGHTPADDING", (2, summary_row_idx), (3, summary_row_idx), 6),
+            ]
+        )
 
     items_table = Table(item_rows, colWidths=col_widths, repeatRows=1)
     items_table.setStyle(_table_style(table_styles))
@@ -340,7 +401,7 @@ def build_invoice_pdf(bill, settings=None, balance_info: dict | None = None) -> 
     # 3. FOOTER SECTION
     terms_lines = format_terms_lines(
         settings.invoice_footer or "",
-        default_lines=["Thank you! Quality plumbing materials at best rates."],
+        default_lines=["Thank you for shopping at Jordan Fashion Hub."],
     )
 
     show_bank = bool(settings.factory_details and settings.factory_details.strip() != "—")
@@ -448,6 +509,19 @@ def build_invoice_pdf(bill, settings=None, balance_info: dict | None = None) -> 
     if discount:
         disc_label = f"ADD. DIS ({bill.discount_percent}%)" if bill.discount_percent else "DISCOUNT"
         totals_rows.append([_p(disc_label, label_style), _p(f"-Rs {_fmt(discount)}", right)])
+
+    if gst_on:
+        totals_rows.append([_p("TAXABLE VALUE", label_style), _p(f"Rs {_fmt(bill.taxable_amount)}", right)])
+        half = (bill.gst_rate or Decimal("0")) / Decimal("2")
+        if bill.is_interstate and bill.igst_amount:
+            totals_rows.append(
+                [_p(f"IGST @ {_fmt(bill.gst_rate)}%", label_style), _p(f"Rs {_fmt(bill.igst_amount)}", right)]
+            )
+        else:
+            if bill.cgst_amount:
+                totals_rows.append([_p(f"CGST @ {_fmt(half)}%", label_style), _p(f"Rs {_fmt(bill.cgst_amount)}", right)])
+            if bill.sgst_amount:
+                totals_rows.append([_p(f"SGST @ {_fmt(half)}%", label_style), _p(f"Rs {_fmt(bill.sgst_amount)}", right)])
         
     if bill.round_off:
         totals_rows.append([_p("ROUND OFF", label_style), _p(f"Rs {_fmt(bill.round_off)}", right)])

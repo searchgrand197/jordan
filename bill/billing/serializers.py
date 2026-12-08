@@ -57,6 +57,10 @@ class BillItemSerializer(serializers.ModelSerializer):
             "amount",
             "cost_amount",
             "profit",
+            "hsn_code",
+            "gst_rate",
+            "taxable_amount",
+            "gst_amount",
         ]
 
 
@@ -87,8 +91,13 @@ class BillSerializer(serializers.ModelSerializer):
             "subtotal",
             "discount_amount",
             "discount_percent",
+            "taxable_amount",
             "gst_amount",
             "gst_rate",
+            "cgst_amount",
+            "sgst_amount",
+            "igst_amount",
+            "is_interstate",
             "round_off",
             "total",
             "paid_amount",
@@ -151,6 +160,7 @@ class SimpleBillCreateSerializer(serializers.Serializer):
     customer_phone = serializers.CharField(required=False, allow_blank=True, max_length=20)
     discount_amount = serializers.DecimalField(max_digits=12, decimal_places=2, default=0)
     gst_rate = serializers.DecimalField(max_digits=5, decimal_places=2, default=0)
+    is_interstate = serializers.BooleanField(required=False, default=False)
     round_off = serializers.DecimalField(max_digits=8, decimal_places=2, default=0)
     paid_amount = serializers.DecimalField(max_digits=12, decimal_places=2, default=0, min_value=0)
     payment_mode = serializers.ChoiceField(choices=["cash", "upi", "credit", "partial"], default="cash")
@@ -169,6 +179,7 @@ class BillCreateSerializer(serializers.Serializer):
     discount_amount = serializers.DecimalField(max_digits=12, decimal_places=2, default=0)
     discount_percent = serializers.DecimalField(max_digits=5, decimal_places=2, default=0)
     gst_rate = serializers.DecimalField(max_digits=5, decimal_places=2, default=0)
+    is_interstate = serializers.BooleanField(required=False, default=False)
     round_off = serializers.DecimalField(max_digits=8, decimal_places=2, default=0)
     paid_amount = serializers.DecimalField(max_digits=12, decimal_places=2, default=0, min_value=0)
     payment_mode = serializers.ChoiceField(choices=["cash", "upi", "credit", "partial", "mixed"])

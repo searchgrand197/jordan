@@ -21,8 +21,8 @@ interface SettingsState extends Settings {
 const initialState: Settings & { loaded: boolean; loadedForOrgId: number | null } = {
   business_name: "Jordan Fashion Hub",
   dark_mode: false,
-  gst_enabled: false,
-  default_gst_rate: 0,
+  gst_enabled: true,
+  default_gst_rate: 5,
   invoice_prefix: "BILL",
   setup_completed: false,
   loaded: false,

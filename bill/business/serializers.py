@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from core.gst import is_valid_gstin, normalize_gstin
+
 from .models import BusinessSettings
 
 
@@ -20,6 +22,7 @@ class BusinessSettingsSerializer(serializers.ModelSerializer):
             "invoice_footer",
             "gst_enabled",
             "default_gst_rate",
+            "gst_interstate_default",
             "dark_mode",
             "auto_backup",
             "home_title",
@@ -32,3 +35,18 @@ class BusinessSettingsSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["setup_completed"]
+
+    def validate_gst_number(self, value):
+        gstin = normalize_gstin(value)
+        if gstin and not is_valid_gstin(gstin):
+            raise serializers.ValidationError(
+                "Enter a valid 15-character GSTIN (e.g. 07AAAAA0000A1Z5)."
+            )
+        return gstin
+
+    def validate_default_gst_rate(self, value):
+        if value is None:
+            return value
+        if value < 0 or value > 40:
+            raise serializers.ValidationError("GST rate must be between 0 and 40.")
+        return value

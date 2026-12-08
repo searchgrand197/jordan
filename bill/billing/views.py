@@ -59,6 +59,12 @@ class BillCreateView(APIView):
         customer = Customer.objects.get(pk=data["customer"], organization=org, is_active=True, is_wholesale=True)
 
         # Bypassed stock check for bill creation as per user request
+        from business.models import BusinessSettings
+
+        shop = BusinessSettings.load(org)
+        interstate = data.get("is_interstate")
+        if interstate is None:
+            interstate = bool(shop.gst_interstate_default)
 
         bill_at = data.get("bill_at")
         create_kwargs = dict(
@@ -68,6 +74,7 @@ class BillCreateView(APIView):
             discount_amount=data.get("discount_amount", 0),
             discount_percent=data.get("discount_percent", 0),
             gst_rate=Decimal("0"),
+            is_interstate=bool(interstate),
             round_off=data.get("round_off", 0),
             paid_amount=data.get("paid_amount", 0),
             payment_mode=data["payment_mode"],
@@ -150,6 +157,12 @@ class SimpleBillCreateView(APIView):
         phone = (data.get("customer_phone") or "").strip()
         notes = f"Simple customer: {name}" if name else "Simple cash sale"
         bill_customer = resolve_portal_retail_customer(org, name, phone)
+        from business.models import BusinessSettings
+
+        shop = BusinessSettings.load(org)
+        interstate = data.get("is_interstate")
+        if interstate is None:
+            interstate = bool(shop.gst_interstate_default)
 
         bill_at = data.get("bill_at")
         create_kwargs = dict(
@@ -158,6 +171,7 @@ class SimpleBillCreateView(APIView):
             bill_type="simple",
             discount_amount=data.get("discount_amount", 0),
             gst_rate=Decimal("0"),
+            is_interstate=bool(interstate),
             round_off=data.get("round_off", 0),
             paid_amount=0,
             payment_mode=data.get("payment_mode", "cash"),

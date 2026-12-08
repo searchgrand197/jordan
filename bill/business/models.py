@@ -15,11 +15,26 @@ class BusinessSettings(models.Model):
     phone = models.CharField(max_length=20, blank=True)
     factory_details = models.TextField(blank=True, help_text="Factory or extra business details")
     email = models.EmailField(blank=True)
-    gst_number = models.CharField(max_length=20, blank=True)
-    invoice_prefix = models.CharField(max_length=10, default="BILL")
-    invoice_footer = models.TextField(blank=True, default="Thank you! All prices are inclusive of tax.")
-    gst_enabled = models.BooleanField(default=False)
-    default_gst_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    gst_number = models.CharField(max_length=20, blank=True, help_text="Shop GSTIN (15 characters)")
+    invoice_prefix = models.CharField(max_length=10, default="INV")
+    invoice_footer = models.TextField(
+        blank=True,
+        default="Thank you for shopping at Jordan Fashion Hub.\nAll prices are inclusive of GST unless stated otherwise.",
+    )
+    gst_enabled = models.BooleanField(
+        default=True,
+        help_text="When on, bills become Tax Invoices with taxable value and CGST/SGST (or IGST).",
+    )
+    default_gst_rate = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=5,
+        help_text="Default GST % used when a product has no GST rate (common apparel slab: 5%).",
+    )
+    gst_interstate_default = models.BooleanField(
+        default=False,
+        help_text="If on, new bills use IGST instead of CGST+SGST (inter-state supply).",
+    )
     dark_mode = models.BooleanField(default=False)
     auto_backup = models.BooleanField(default=True)
     home_title = models.CharField(max_length=200, default="Jordan Fashion Hub")

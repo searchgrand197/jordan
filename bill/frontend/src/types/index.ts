@@ -59,6 +59,8 @@ export interface Product {
   purchase_price: number;
   sale_price: number;
   retail_price?: number;
+  hsn_code?: string;
+  gst_rate?: number;
   current_stock: number;
   minimum_stock: number;
   stock_alert_at?: number | null;

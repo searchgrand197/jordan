@@ -10,6 +10,8 @@ import {
   AccordionDetails,
   ToggleButton,
   ToggleButtonGroup,
+  FormControlLabel,
+  Switch,
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import SaveIcon from "@mui/icons-material/Save";
@@ -87,7 +89,7 @@ export default function Settings() {
     <PageShell>
       <PageHeader
         title="Settings"
-        subtitle="For any shop type — prices on bills are all-inclusive"
+        subtitle="GST-ready tax invoices — prices are GST-inclusive"
         action={{
           label: "Save",
           onClick: () => save.mutate(),
@@ -95,6 +97,50 @@ export default function Settings() {
         }}
       />
       <Stack spacing={2} maxWidth={720} sx={{ width: "100%" }}>
+        <ContentCard title="GST / Tax invoice" subtitle="Required for GST filing and tax invoices">
+          <Stack spacing={2}>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={Boolean(form.gst_enabled)}
+                  onChange={(e) => setForm({ ...form, gst_enabled: e.target.checked })}
+                />
+              }
+              label="Enable GST (print Tax Invoice with CGST/SGST or IGST)"
+            />
+            {field("gst_number", "Shop GSTIN")}
+            <TextField
+              label="Default GST %"
+              className="app-outlined-field"
+              type="number"
+              size="small"
+              fullWidth
+              value={form.default_gst_rate ?? 5}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  default_gst_rate: e.target.value === "" ? 0 : Number(e.target.value),
+                })
+              }
+              helperText="Used when a product has no GST %. Common apparel slab: 5%"
+              inputProps={{ min: 0, max: 40, step: "0.01" }}
+            />
+            {field("invoice_prefix", "Invoice prefix")}
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={Boolean(form.gst_interstate_default)}
+                  onChange={(e) => setForm({ ...form, gst_interstate_default: e.target.checked })}
+                />
+              }
+              label="Default to inter-state supply (IGST)"
+            />
+            <Typography variant="caption" color="text.secondary">
+              Add HSN and GST % on each product. Party GSTIN can be saved on the customer profile.
+            </Typography>
+          </Stack>
+        </ContentCard>
+
         <ContentCard title="Appearance" subtitle="Teal theme with light or dark mode">
           <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={2}>
             <Typography variant="body2" color="text.secondary">

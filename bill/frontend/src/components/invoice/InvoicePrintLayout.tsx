@@ -10,8 +10,10 @@ function rs(value: string) {
 
 export default function InvoicePrintLayout({ data }: Props) {
   const { shop, customer, items, summary } = data;
+  const gstOn = Boolean(data.gst_enabled);
   const showBatchExp = items.some((r) => r.batch !== "—" || r.exp !== "—");
   const showBank = Boolean(shop.bank_details && shop.bank_details !== "—");
+  const title = data.document_title || (gstOn ? "TAX INVOICE" : "ESTIMATE BILL");
 
   const rootClass = ["invoice-print-root", !showBatchExp ? "no-batch-exp" : "", !showBank ? "no-bank" : ""]
     .filter(Boolean)
@@ -23,7 +25,7 @@ export default function InvoicePrintLayout({ data }: Props) {
       ? "DISCOUNT"
       : null;
 
-  const summaryLeftSpan = showBatchExp ? 4 : 2;
+  const summaryLeftSpan = showBatchExp ? (gstOn ? 5 : 4) : gstOn ? 3 : 2;
 
   return (
     <div className={rootClass}>
@@ -36,13 +38,17 @@ export default function InvoicePrintLayout({ data }: Props) {
                   <p className="shop-name">{shop.name}</p>
                   {shop.address && <p className="meta">{shop.address}</p>}
                   <p className="meta meta-inline">
-                    {[shop.phone && `Phone: ${shop.phone}`, shop.email && `E-Mail: ${shop.email}`, shop.gst && `GST: ${shop.gst}`]
+                    {[
+                      shop.phone && `Phone: ${shop.phone}`,
+                      shop.email && `E-Mail: ${shop.email}`,
+                      shop.gst && `GSTIN: ${shop.gst}`,
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
                 </div>
                 <div className="inv-header-col inv-header-center">
-                  <h1 className="invoice-title">ESTIMATE BILL</h1>
+                  <h1 className="invoice-title">{title}</h1>
                 </div>
                 <div className="inv-header-col inv-header-right">
                   <div className="cust-grid">
@@ -52,6 +58,12 @@ export default function InvoicePrintLayout({ data }: Props) {
                     <span className="val">{customer.phone || "—"}</span>
                     <span className="lbl">Customer Address</span>
                     <span className="val">{customer.address || "—"}</span>
+                    {gstOn && (
+                      <>
+                        <span className="lbl">Customer GSTIN</span>
+                        <span className="val">{customer.gst || "—"}</span>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -62,6 +74,11 @@ export default function InvoicePrintLayout({ data }: Props) {
                 <span>
                   <strong>Date:</strong> {data.date}
                 </span>
+                {gstOn && (
+                  <span>
+                    <strong>Supply:</strong> {data.is_interstate ? "Inter-state (IGST)" : "Intra-state (CGST+SGST)"}
+                  </span>
+                )}
               </div>
             </td>
           </tr>
@@ -75,6 +92,7 @@ export default function InvoicePrintLayout({ data }: Props) {
                   <tr>
                     <th className="c-sn">SN</th>
                     <th className="c-name">PRODUCT NAME</th>
+                    {gstOn && <th className="c-hsn">HSN</th>}
                     {showBatchExp && (
                       <>
                         <th className="c-batch">BATCH</th>
@@ -91,6 +109,7 @@ export default function InvoicePrintLayout({ data }: Props) {
                     <tr key={row.sn}>
                       <td className="c-sn">{row.sn}</td>
                       <td className="c-name">{row.name}</td>
+                      {gstOn && <td className="c-hsn">{row.hsn}</td>}
                       {showBatchExp && (
                         <>
                           <td className="c-batch">{row.batch}</td>
@@ -105,7 +124,9 @@ export default function InvoicePrintLayout({ data }: Props) {
                   <tr className="inv-table-summary">
                     <td colSpan={summaryLeftSpan} className="summary-left">
                       <span>Subtotal {rs(summary.subtotal)}</span>
-                      <span className="summary-note">Non-GST bill (no tax)</span>
+                      <span className="summary-note">
+                        {gstOn ? "Prices inclusive of GST" : "Non-GST bill (no tax)"}
+                      </span>
                     </td>
                     <td colSpan={2} className="summary-qty">
                       Total Qty {summary.total_qty}
@@ -164,6 +185,30 @@ export default function InvoicePrintLayout({ data }: Props) {
                       <span>{rs(summary.discount)}</span>
                     </div>
                   )}
+                  {gstOn && summary.taxable && (
+                    <div className="total-row">
+                      <span>TAXABLE VALUE</span>
+                      <span>{rs(summary.taxable)}</span>
+                    </div>
+                  )}
+                  {gstOn && summary.cgst && (
+                    <div className="total-row">
+                      <span>CGST{summary.cgst_rate ? ` @ ${summary.cgst_rate}%` : ""}</span>
+                      <span>{rs(summary.cgst)}</span>
+                    </div>
+                  )}
+                  {gstOn && summary.sgst && (
+                    <div className="total-row">
+                      <span>SGST{summary.sgst_rate ? ` @ ${summary.sgst_rate}%` : ""}</span>
+                      <span>{rs(summary.sgst)}</span>
+                    </div>
+                  )}
+                  {gstOn && summary.igst && (
+                    <div className="total-row">
+                      <span>IGST{summary.igst_rate ? ` @ ${summary.igst_rate}%` : ""}</span>
+                      <span>{rs(summary.igst)}</span>
+                    </div>
+                  )}
                   {summary.round_off && (
                     <div className="total-row">
                       <span>ROUND OFF</span>
@@ -194,7 +239,9 @@ export default function InvoicePrintLayout({ data }: Props) {
                       <span>{rs(summary.closing_balance)}</span>
                     </div>
                   )}
-                  <p className="generated-note">Computer Generated Invoice</p>
+                  <p className="generated-note">
+                    {gstOn ? "Computer Generated Tax Invoice" : "Computer Generated Invoice"}
+                  </p>
                 </div>
               </div>
             </td>

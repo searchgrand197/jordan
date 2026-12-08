@@ -37,6 +37,8 @@ type ItemForm = {
   sale_price: number;
   retail_price: number;
   retailSameAsWholesale: boolean;
+  hsn_code: string;
+  gst_rate: number;
   current_stock: number;
   minimum_stock: number;
   unit: string;
@@ -50,6 +52,8 @@ const emptyForm = (): ItemForm => ({
   sale_price: 0,
   retail_price: 0,
   retailSameAsWholesale: false,
+  hsn_code: "",
+  gst_rate: 5,
   current_stock: 0,
   minimum_stock: 0,
   unit: "Pc",
@@ -114,6 +118,8 @@ export default function Products({
       sale_price: wholesale,
       retail_price: sameAsWholesale ? 0 : retail,
       retailSameAsWholesale: sameAsWholesale,
+      hsn_code: p.hsn_code || "",
+      gst_rate: p.gst_rate != null ? Number(p.gst_rate) : 5,
       current_stock: p.current_stock,
       minimum_stock: p.minimum_stock,
       unit: p.unit || "Pc",
@@ -156,6 +162,8 @@ export default function Products({
         ? form.retail_price
         : 0;
     payload.append("retail_price", String(retailToSave));
+    payload.append("hsn_code", form.hsn_code.trim());
+    payload.append("gst_rate", String(form.gst_rate || 0));
     payload.append("unit", form.unit);
     payload.append("purchase_price", String(form.sale_price));
     payload.append("pieces_per_pack", "1");
@@ -398,6 +406,31 @@ export default function Products({
           }}
           helperText={form.retailSameAsWholesale ? "Uses wholesale price" : "Optional — leave blank if not set"}
           inputProps={{ min: 0, step: "0.01" }}
+        />
+      </Stack>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+        <TextField
+          label="HSN / SAC"
+          className="app-outlined-field"
+          variant="outlined"
+          size="small"
+          fullWidth
+          value={form.hsn_code}
+          onChange={(e) => setForm({ ...form, hsn_code: e.target.value })}
+          placeholder="e.g. 6109"
+          helperText="Printed on tax invoices"
+        />
+        <TextField
+          type="number"
+          label="GST %"
+          className="app-outlined-field"
+          variant="outlined"
+          size="small"
+          fullWidth
+          value={form.gst_rate === 0 ? "" : form.gst_rate}
+          onChange={(e) => setForm({ ...form, gst_rate: e.target.value === "" ? 0 : Number(e.target.value) })}
+          helperText="0 = use shop default GST %"
+          inputProps={{ min: 0, max: 40, step: "0.01" }}
         />
       </Stack>
       <FormControlLabel

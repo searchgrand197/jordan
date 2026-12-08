@@ -212,6 +212,8 @@ class Command(BaseCommand):
                 sale_price=spec["sale_price"],
                 retail_price=spec["sale_price"],
                 current_stock=spec["current_stock"],
+                hsn_code=spec.get("hsn_code") or "6109",
+                gst_rate=Decimal(str(spec.get("gst_rate", 5))),
             )
             products[p.name] = p
 
@@ -258,8 +260,16 @@ class Command(BaseCommand):
         settings_obj.address = "Jordan Fashion Hub"
         settings_obj.phone = "9876500100"
         settings_obj.factory_details = "Bank: SBI A/C 12345678901, IFSC SBIN0001234"
+        settings_obj.gst_enabled = True
+        settings_obj.default_gst_rate = Decimal("5")
+        settings_obj.gst_interstate_default = False
+        settings_obj.invoice_prefix = "INV"
+        # Placeholder GSTIN shape for demos — replace with the real GSTIN in Settings.
+        if not settings_obj.gst_number:
+            settings_obj.gst_number = ""
         settings_obj.invoice_footer = (
             "Thank you for shopping at Jordan Fashion Hub.\n"
+            "All prices are inclusive of GST.\n"
             "Goods once sold will not be taken back.\n"
             "Subject to local jurisdiction only."
         )
