@@ -281,9 +281,15 @@ class Command(BaseCommand):
             return
 
         if options["reset"]:
+            from returns.models import SalesReturn, SalesReturnItem, StoreCreditTransaction
+
+            # Returns PROTECT bill items / products / bills — clear them first.
+            StoreCreditTransaction.objects.all().delete()
+            SalesReturnItem.objects.all().delete()
+            SalesReturn.objects.all().delete()
             BillItem.objects.all().delete()
-            Bill.objects.all().delete()
             Payment.objects.all().delete()
+            Bill.objects.all().delete()
             PurchaseItem.objects.all().delete()
             SupplierPayment.objects.all().delete()
             Purchase.objects.all().delete()
