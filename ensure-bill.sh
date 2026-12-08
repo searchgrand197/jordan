@@ -228,25 +228,34 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 
-# SQLite must be writable by gunicorn (www-data). Root migrate leaves -wal/-shm as root
-# and Save & Print then returns HTML 500 (attempt to write a readonly database).
+# SQLite must be writable by gunicorn (www-data).
+# Important: the DIRECTORY must be writable too (for -wal/-shm), not only db.sqlite3.
+# A root-owned 775 bill/ still leaves www-data as "other" with no write → readonly DB.
 systemctl stop "${BILL_SERVICE_NAME}" 2>/dev/null || true
 if [[ -f "${BILL_DIR}/db.sqlite3" ]]; then
   sqlite3 "${BILL_DIR}/db.sqlite3" "PRAGMA wal_checkpoint(TRUNCATE);" 2>/dev/null || true
   rm -f "${BILL_DIR}/db.sqlite3-wal" "${BILL_DIR}/db.sqlite3-shm"
 fi
+
+# Traverse path for service user
+chmod 711 /root 2>/dev/null || true
+chmod a+x "${APP_DIR}" 2>/dev/null || true
+
+# Bill app dir owned by service user so SQLite can create journal/WAL files
 chown -R "${APP_USER}:${APP_USER}" \
   "${BILL_DIR}/media" \
   "${BILL_DIR}/staticfiles" \
-  "${BILL_DIR}/logs" 2>/dev/null || true
-chown "${APP_USER}:${APP_USER}" "${BILL_DIR}/db.sqlite3" 2>/dev/null || true
-chmod 664 "${BILL_DIR}/db.sqlite3" 2>/dev/null || true
+  "${BILL_DIR}/logs" \
+  "${BILL_DIR}/frontend/dist" 2>/dev/null || true
+chown "${APP_USER}:${APP_USER}" "${BILL_DIR}" "${BILL_DIR}/db.sqlite3" 2>/dev/null || true
 chmod 775 "${BILL_DIR}"
-chmod -R a+rX "${BILL_DIR}/frontend/dist"
-chmod 640 "${BILL_ENV_FILE}"
-chown root:"${APP_USER}" "${BILL_ENV_FILE}"
-chmod 711 /root 2>/dev/null || true
-chmod a+x "${APP_DIR}" "${BILL_DIR}" "${BILL_DIR}/frontend" "${BILL_DIR}/frontend/dist" 2>/dev/null || true
+chmod 664 "${BILL_DIR}/db.sqlite3" 2>/dev/null || true
+chmod -R a+rX "${BILL_DIR}/frontend/dist" 2>/dev/null || true
+
+# Keep secrets readable by service, not world-writable
+chmod 640 "${BILL_ENV_FILE}" 2>/dev/null || true
+chown root:"${APP_USER}" "${BILL_ENV_FILE}" 2>/dev/null || true
+
 # Verify the service user can read/write the ledger DB before restart.
 su -s /bin/bash "${APP_USER}" -c "cd '${BILL_DIR}' && '${BILL_VENV_DIR}/bin/python' - <<'PY'
 import os, django
@@ -269,7 +278,6 @@ u = get_user_model().objects.filter(username='owner').first()
 assert u and u.check_password('Wholesale@2026'), 'owner password mismatch'
 s = BusinessSettings.objects.first()
 assert s is not None, 'BusinessSettings missing'
-# Prove writes work as www-data (this is what Save & Print needs).
 with connection.cursor() as cursor:
     cursor.execute('CREATE TABLE IF NOT EXISTS _write_probe (id INTEGER PRIMARY KEY)')
     cursor.execute('INSERT INTO _write_probe DEFAULT VALUES')
