@@ -13,6 +13,7 @@ export function renderWithProviders(ui, { route = '/', auth = {}, cart = {}, wis
     isAuthenticated: false,
     isCheckingSession: false,
     login: vi.fn(),
+    loginWithFirebase: vi.fn(),
     register: vi.fn(),
     applyUser: vi.fn(),
     logout: vi.fn(),
