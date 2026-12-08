@@ -33,7 +33,7 @@ APP_NAME="${APP_NAME:-jordan}"
 APP_USER="${APP_USER:-www-data}"
 EMAIL="${EMAIL:-admin@${DOMAIN}}"
 WORKERS="${WORKERS:-$(( $(nproc) * 2 + 1 ))}"
-SEED_DATA="${SEED_DATA:-0}"
+SEED_DATA="${SEED_DATA:-1}"
 PREFERRED_APP_DIR="/root/jordan"
 GIT_REMOTE="https://github.com/searchgrand197/jordan.git"
 
@@ -207,7 +207,22 @@ python manage.py migrate --noinput
 python manage.py collectstatic --noinput
 
 if [[ "${SEED_DATA}" == "1" ]]; then
-  echo "==> SEED_DATA=1 requested, but seed_catalog requires DJANGO_DEBUG=True — skipping in production"
+  PRODUCT_COUNT="$(python - <<'PY'
+import os, django
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+django.setup()
+from apps.catalog.models import Product
+print(Product.objects.count())
+PY
+)"
+  if [[ "${PRODUCT_COUNT}" == "0" ]]; then
+    echo "==> Seeding sample categories, products, looks and coupon"
+    python manage.py seed_catalog --force || echo "WARN: seed_catalog failed (continuing)"
+    echo "==> Attaching sample product / category photos"
+    python manage.py attach_sample_images --force || echo "WARN: attach_sample_images failed (continuing)"
+  else
+    echo "==> DB already has ${PRODUCT_COUNT} products — skip seed"
+  fi
 fi
 
 echo "==> Fixing ownership for ${APP_USER}"

@@ -16,6 +16,7 @@ from apps.catalog.models import (
     Brand,
     Category,
     Concern,
+    Product,
     ProductImage,
     ProductVariant,
     Review,
@@ -345,6 +346,13 @@ class SeedCatalogCommandTests(TestCase):
         self.assertFalse(any(review.user.has_usable_password() for review in reviews))
         self.assertTrue(all(review.product.reviews.count() >= 2 for review in reviews))
 
+    def test_refuses_to_run_without_debug_unless_force(self):
+        with override_settings(DEBUG=False), self.assertRaises(CommandError):
+            call_command("seed_catalog", stdout=StringIO())
+        with override_settings(DEBUG=False):
+            call_command("seed_catalog", "--force", stdout=StringIO())
+        self.assertGreater(Product.objects.count(), 0)
+
 
 class AttachSampleImagesCommandTests(TestCase):
     def setUp(self):
@@ -360,6 +368,14 @@ class AttachSampleImagesCommandTests(TestCase):
     def test_refuses_to_run_without_debug(self):
         with override_settings(DEBUG=False), self.assertRaises(CommandError):
             call_command("attach_sample_images", stdout=StringIO())
+
+    def test_force_allows_run_without_debug(self):
+        with (
+            override_settings(DEBUG=False, MEDIA_ROOT=self.media_root),
+            patch(f"{COMMAND_MODULE}.fetch_image", return_value=b"jpeg-bytes"),
+        ):
+            call_command("attach_sample_images", "--force", stdout=StringIO())
+        self.assertGreater(self.product.images.count(), 0)
 
     def test_attaches_images_once_without_network(self):
         with (

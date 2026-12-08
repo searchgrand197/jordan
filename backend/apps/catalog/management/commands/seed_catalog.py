@@ -277,13 +277,24 @@ LOOKS = [
 
 class Command(BaseCommand):
     help = (
-        "Create sample categories, products, variants, concerns, looks, reviews and a coupon for "
-        "local development. Existing records are left as they are."
+        "Create sample categories, products, variants, concerns, looks, reviews and a coupon. "
+        "Existing records are left as they are. Use --force to run when DJANGO_DEBUG=False "
+        "(first production fill only)."
     )
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--force",
+            action="store_true",
+            help="Allow seeding when DJANGO_DEBUG is False (idempotent; safe for empty production DBs).",
+        )
+
     def handle(self, *args, **options):
-        if not settings.DEBUG:
-            raise CommandError("seed_catalog is for development only (DJANGO_DEBUG must be True).")
+        if not settings.DEBUG and not options["force"]:
+            raise CommandError(
+                "seed_catalog is for development only (DJANGO_DEBUG must be True), "
+                "or pass --force for a one-time production seed."
+            )
 
         with transaction.atomic():
             brand, _ = Brand.objects.get_or_create(

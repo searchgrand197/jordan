@@ -293,12 +293,23 @@ def planned_photos(slug):
 class Command(BaseCommand):
     help = (
         f"Give the sample products created by seed_catalog up to {MAX_PRODUCT_IMAGES} placeholder photos "
-        "each, and the categories a tile photo. Photos already attached are not added again."
+        "each, and the categories a tile photo. Photos already attached are not added again. "
+        "Use --force when DJANGO_DEBUG=False."
     )
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--force",
+            action="store_true",
+            help="Allow attaching sample images when DJANGO_DEBUG is False.",
+        )
+
     def handle(self, *args, **options):
-        if not settings.DEBUG:
-            raise CommandError("attach_sample_images is for development only (DJANGO_DEBUG must be True).")
+        if not settings.DEBUG and not options["force"]:
+            raise CommandError(
+                "attach_sample_images is for development only (DJANGO_DEBUG must be True), "
+                "or pass --force for a one-time production seed."
+            )
 
         attached = 0
         for slug in dict.fromkeys(slug for slug, _ in SAMPLE_IMAGES + AI_IMAGES):
